@@ -56,6 +56,7 @@ El desarrollo se organiza mediante requerimientos funcionales (RF), implementado
 - [x] **RF13 -- Actualizar y gestionar el estado de tipos de membresía:** actualización parcial o simultánea del nombre, duración, precio y estado; activación y desactivación mediante un endpoint específico. Acceso para dueños y empleados, con validación de datos y protección de cuentas inactivas.
 - [x] **RF14 -- Registrar membresía adquirida:** registro de membresías para clientes activos mediante la selección de un tipo de membresía disponible, fecha de inicio, valor pagado y método de pago. El sistema calcula automáticamente la fecha de vencimiento y conserva snapshots del nombre y duración del tipo de membresía para proteger el historial de las adquisiciones. Incluye control de concurrencia durante el registro y la desactivación de tipos de membresía.
 - [x] **RF15 -- Actualizar membresía adquirida:** actualización parcial o simultánea del cliente, tipo de membresía, fecha de inicio, valor pagado y método de pago. El sistema recalcula la fecha de vencimiento cuando cambia la fecha de inicio o el tipo de membresía, actualiza los snapshots correspondientes y registra los cambios realizados mediante un sistema de auditoría que conserva el usuario responsable, el motivo y los valores anteriores y nuevos. Acceso exclusivo para dueños.
+- [x] **RF16 -- Consultar resumen general del gimnasio:** consulta de indicadores generales sobre el estado de las membresías y los clientes, incluyendo membresías activas, próximas a vencer, vencidas y clientes sin membresía vigente. Para los indicadores de estado se considera únicamente la última membresía adquirida de cada cliente, incluyendo clientes deshabilitados. También permite consultar los ingresos y la cantidad de membresías vendidas durante un período personalizado, utilizando la fecha de inicio de cada adquisición. Cuando no se especifica un período, se utiliza automáticamente el mes actual. Acceso para dueños y empleados.
 
 ### En desarrollo / pendientes
 
@@ -96,6 +97,7 @@ app/
 │   ├── Cliente/
 │   ├── Fortify/
 │   ├── MembresiaAdquirida/
+│   ├── Resumen/
 │   ├── TipoMembresia/
 │   └── UsuarioAdministrativo/
 │
@@ -110,6 +112,7 @@ app/
     │   ├── Auth/
     │   ├── Cliente/
     │   ├── MembresiaAdquirida/
+    │   ├── Resumen/
     │   ├── TipoMembresia/
     │   └── UsuarioAdministrativo/
     └── Resources/
@@ -119,6 +122,7 @@ tests/
 │   ├── Auth/
 │   ├── Cliente/
 │   ├── MembresiaAdquirida/
+│   ├── Resumen/
 │   ├── TipoMembresia/
 │   └── UsuarioAdministrativo/
 ├── Support/
@@ -153,6 +157,7 @@ La documentación técnica del proyecto se encuentra en la carpeta [`docs/`](doc
 | [Tipos de membresía](docs/modulos/tipos-membresia.md) | Implementación, componentes, validaciones, autorización y pruebas del módulo de gestión de tipos de membresía. |
 | [Membresías adquiridas](docs/modulos/membresias-adquiridas.md) | Implementación, componentes, reglas de negocio, validaciones y pruebas del módulo de registro y actualización de membresías adquiridas. |
 | [Clientes](docs/modulos/cliente.md) | Implementación, componentes, validaciones, autorización, registro, consulta, actualización, gestión del estado, consulta de membresías, filtros y pruebas del módulo de clientes. |
+| [Resumen del gimnasio](docs/modulos/resumen-gimnasio.md) | Implementación, componentes, reglas de negocio, indicadores, filtros por período y pruebas del módulo de consulta del resumen general del gimnasio. |
 
 La documentación se actualizará conforme se implementen y validen nuevos requerimientos funcionales.
 
@@ -272,7 +277,7 @@ herd php artisan test
 Último resultado registrado:
 
 ```text
-Tests: 297 passed (1412 assertions)
+Tests: 319 passed (1478 assertions)
 ```
 
 Las pruebas actuales incluyen:
@@ -364,6 +369,20 @@ Las pruebas actuales incluyen:
 - Rechazo de actualizaciones sobre membresías adquiridas inexistentes.
 - Registro de auditoría con el usuario responsable, el motivo y los valores anteriores y nuevos de cada campo modificado.
 - Reversión de la actualización y de los registros de auditoría cuando ocurre un error durante la operación.
+- Consulta del resumen general del gimnasio por parte de dueños y empleados.
+- Protección de la consulta frente a usuarios no autenticados y cuentas inactivas.
+- Validación de períodos personalizados, fechas incompletas, formatos inválidos y rangos invertidos.
+- Utilización automática del mes actual cuando no se proporciona un período.
+- Consulta de períodos con fechas inicial y final iguales.
+- Clasificación de las membresías en activas, por vencer y vencidas según su fecha de vencimiento.
+- Consideración exclusiva de la última membresía adquirida de cada cliente para los indicadores de estado.
+- Conteo de clientes que nunca han adquirido una membresía o cuya última adquisición se encuentra vencida.
+- Inclusión de clientes deshabilitados en los indicadores de estado.
+- Cálculo de los ingresos por membresías mediante la suma de los valores pagados durante el período.
+- Conteo de las membresías vendidas según su fecha de inicio, incluyendo los límites del período.
+- Conteo individual de las renovaciones como nuevas membresías vendidas.
+- Actualización del período de contabilización cuando se corrige la fecha de inicio de una adquisición.
+- Devolución de ingresos y membresías vendidas en cero cuando no existen adquisiciones durante el período consultado.
 
 Cada nuevo requerimiento funcional deberá contar con sus respectivas pruebas antes de considerarse terminado.
 
@@ -388,6 +407,7 @@ Actualmente se han completado la implementación y validación de los siguientes
 - **RF13:** Actualizar y gestionar el estado de tipos de membresía.
 - **RF14:** Registrar membresía adquirida.
 - **RF15:** Actualizar membresía adquirida.
+- **RF16:** Consultar resumen general del gimnasio.
 
 También se encuentra implementada y probada la gestión de expiración de sesiones por inactividad.
 
