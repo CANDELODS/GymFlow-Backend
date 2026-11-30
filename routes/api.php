@@ -1,10 +1,11 @@
 <?php
 
-use App\Http\Controllers\TipoMembresiaController;
-use App\Http\Controllers\UsuarioAdministrativoController;
 use App\Http\Controllers\CambiarContrasenaController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\MembresiaAdquiridaController;
+use App\Http\Controllers\ResumenController;
+use App\Http\Controllers\TipoMembresiaController;
+use App\Http\Controllers\UsuarioAdministrativoController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -85,6 +86,12 @@ Route::middleware(['auth:sanctum', 'usuario.activo'])->group(function () {
         '/membresias-adquiridas',
         [MembresiaAdquiridaController::class, 'store']
     )->name('membresias-adquiridas.store');
+
+    // RF16: Consultar resumen general del gimnasio.
+    Route::get(
+        '/resumen',
+        [ResumenController::class, 'index']
+    )->name('resumen.index');
 });
 
 // Rutas para la administración de usuarios administrativos y actualización de membresías adquiridas.
