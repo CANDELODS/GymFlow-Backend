@@ -184,6 +184,53 @@ class ConsultarUsuariosAdministrativosTest extends TestCase
             ->assertJsonPath('meta.last_page', 1);
     }
 
+    public function test_dueno_puede_buscar_usuarios_utilizando_cero_como_criterio(): void
+    {
+        // Creamos el dueño que realizará la consulta.
+        $dueno = UsuarioAdministrativo::create([
+            'usuario' => 'dueno.test',
+            'password' => 'Password*123',
+            'rol' => 'dueno',
+            'activo' => true,
+        ]);
+
+        // Creamos un usuario cuyo nombre contiene el número cero.
+        UsuarioAdministrativo::create([
+            'usuario' => 'empleado0.test',
+            'password' => 'Password*123',
+            'rol' => 'empleado',
+            'activo' => true,
+        ]);
+
+        // Creamos otro usuario que no coincide con la búsqueda.
+        UsuarioAdministrativo::create([
+            'usuario' => 'empleado.test',
+            'password' => 'Password*123',
+            'rol' => 'empleado',
+            'activo' => true,
+        ]);
+
+        // Autenticamos al dueño.
+        $this->actingAs($dueno, 'web');
+
+        // Buscamos usuarios que contengan el número cero.
+        $response = $this->getJson(route('usuarios-administrativos.index', [
+            'usuario' => '0',
+        ]));
+
+        // Comprobamos que la búsqueda fue exitosa y devolvió una coincidencia.
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonFragment([
+                'usuario' => 'empleado0.test',
+            ]);
+
+        // Comprobamos que el usuario que no coincide no aparezca.
+        $response->assertJsonMissing([
+            'usuario' => 'empleado.test',
+        ]);
+    }
+
     public function test_los_usuarios_administrativos_se_paginan_de_cinco_en_cinco(): void
     {
         // Creamos el dueño que realizará la consulta.

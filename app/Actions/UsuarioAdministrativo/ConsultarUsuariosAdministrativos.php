@@ -16,7 +16,7 @@ class ConsultarUsuariosAdministrativos
         $consulta = UsuarioAdministrativo::query();
 
         // Aplicamos el filtro cuando se proporciona un nombre de usuario.
-        if (!empty($filtros['usuario'])) {
+        if (isset($filtros['usuario']) && $filtros['usuario'] !== '') {
             $consulta->where('usuario', 'LIKE', '%' . $filtros['usuario'] . '%');
         }
 
