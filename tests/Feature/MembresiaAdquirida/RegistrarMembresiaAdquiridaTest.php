@@ -1217,4 +1217,89 @@ class RegistrarMembresiaAdquiridaTest extends TestCase
         // Comprobamos que la adquisición sigue existiendo.
         $this->assertDatabaseCount('membresia_adquirida', 1);
     }
+
+
+    public function test_se_registra_una_nueva_membresia_sin_modificar_una_membresia_vigente_anterior(): void
+    {
+        $this->travelTo(now()->startOfDay());
+
+        $dueno = UsuarioAdministrativo::create([
+            'usuario' => 'dueno.doble.membresia',
+            'password' => 'Password*123',
+            'rol' => 'dueno',
+            'activo' => true,
+        ]);
+
+        $cliente = Cliente::create([
+            'nombres' => 'Carlos',
+            'apellidos' => 'Gomez',
+            'documento' => '1234567910',
+            'telefono' => '3001234587',
+            'activo' => true,
+            'autorizacion_tratamiento' => true,
+            'fecha_autorizacion' => now(),
+        ]);
+
+        $tipoMembresia = TipoMembresia::create([
+            'nombre' => 'Mensual',
+            'duracion_dias' => 30,
+            'precio' => 80000,
+            'activo' => true,
+        ]);
+
+        $this->actingAs($dueno, 'web');
+
+        $datos = [
+            'id_cliente' => $cliente->id_cliente,
+            'id_tipo_membresia' => $tipoMembresia->id_tipo_membresia,
+            'fecha_inicio' => now()->toDateString(),
+            'valor_pagado' => 75000,
+            'metodo_pago' => 'efectivo',
+        ];
+
+        // Registramos la primera membresía.
+        $primeraRespuesta = $this->postJson(
+            route('membresias-adquiridas.store'),
+            $datos
+        );
+
+        $primeraRespuesta->assertCreated();
+
+        $primeraMembresia = MembresiaAdquirida::firstOrFail();
+
+        $datosOriginales = $primeraMembresia->getAttributes();
+
+        // Registramos una segunda membresía para el mismo cliente.
+        $segundaRespuesta = $this->postJson(
+            route('membresias-adquiridas.store'),
+            [
+                ...$datos,
+                'valor_pagado' => 80000,
+                'metodo_pago' => 'nequi',
+            ]
+        );
+
+        $segundaRespuesta->assertCreated();
+
+        $this->assertDatabaseCount('membresia_adquirida', 2);
+
+        // Verificamos que la primera adquisición permanezca intacta.
+        $this->assertSame(
+            $datosOriginales,
+            $primeraMembresia->fresh()->getAttributes()
+        );
+
+        // Verificamos que la segunda adquisición sea independiente.
+        $this->assertDatabaseHas('membresia_adquirida', [
+            'id_cliente' => $cliente->id_cliente,
+            'id_tipo_membresia' => $tipoMembresia->id_tipo_membresia,
+            'valor_pagado' => 80000,
+            'metodo_pago' => 'nequi',
+        ]);
+
+        $this->assertNotEquals(
+            $primeraMembresia->id_membresia_adquirida,
+            $segundaRespuesta->json('membresia_adquirida.id_membresia_adquirida')
+        );
+    }
 }
