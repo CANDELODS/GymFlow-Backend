@@ -918,4 +918,66 @@ class ActualizarUsuarioAdministrativoTest extends TestCase
             Hash::check('NuevaPassword123!', $empleado->fresh()->password)
         );
     }
+
+    /**
+     * Se conservan los datos originales cuando ocurre un error durante la actualización.
+     */
+    public function test_se_conservan_los_datos_originales_si_ocurre_un_error_al_actualizar(): void
+    {
+        // Creamos un dueño activo que realizará la operación.
+        $dueno = UsuarioAdministrativo::create([
+            'usuario' => 'dueno123',
+            'password' => 'Password123!',
+            'rol' => 'dueno',
+            'activo' => true,
+        ]);
+
+        // Creamos el empleado que será actualizado.
+        $empleado = UsuarioAdministrativo::create([
+            'usuario' => 'empleado123',
+            'password' => 'Password123!',
+            'rol' => 'empleado',
+            'activo' => true,
+        ]);
+
+        // Guardamos los datos originales del empleado.
+        $datosOriginales = [
+            'usuario' => $empleado->usuario,
+            'rol' => $empleado->rol,
+            'password' => $empleado->password,
+            'activo' => $empleado->activo,
+        ];
+
+        // Autenticamos al dueño.
+        $this->actingAs($dueno, 'web');
+
+        // Simulamos un error después de ejecutar la actualización en la base de datos.
+        UsuarioAdministrativo::updated(function (UsuarioAdministrativo $usuarioActualizado) use ($empleado) {
+            if ($usuarioActualizado->id_usuario === $empleado->id_usuario) {
+                throw new \RuntimeException('Error simulado durante la actualización.');
+            }
+        });
+
+        // Intentamos actualizar varios atributos del empleado.
+        $response = $this->patchJson(
+            route('usuarios-administrativos.update', $empleado->id_usuario),
+            [
+                'usuario' => 'empleado_actualizado',
+                'rol' => 'dueno',
+                'activo' => false,
+            ]
+        );
+
+        // Verificamos que la operación haya terminado con un error del servidor.
+        $response->assertInternalServerError();
+
+        // Comprobamos que la transacción haya revertido todos los cambios.
+        $this->assertDatabaseHas('usuario_administrativo', [
+            'id_usuario' => $empleado->id_usuario,
+            'usuario' => $datosOriginales['usuario'],
+            'rol' => $datosOriginales['rol'],
+            'password' => $datosOriginales['password'],
+            'activo' => $datosOriginales['activo'],
+        ]);
+    }
 }

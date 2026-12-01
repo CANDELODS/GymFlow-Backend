@@ -2,6 +2,11 @@
 
 namespace Tests\Feature\UsuarioAdministrativo;
 
+use App\Models\Cliente;
+use App\Models\DetalleModificacion;
+use App\Models\MembresiaAdquirida;
+use App\Models\RegistroModificacion;
+use App\Models\TipoMembresia;
 use App\Models\UsuarioAdministrativo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -137,6 +142,43 @@ class CambiarEstadoUsuarioAdministrativoTest extends TestCase
         ]);
 
         // Comprobamos que el dueño autenticado siga activo.
+        $this->assertDatabaseHas('usuario_administrativo', [
+            'id_usuario' => $dueno->id_usuario,
+            'rol' => 'dueno',
+            'activo' => true,
+        ]);
+    }
+
+
+    /**
+     * No se puede desactivar al último dueño activo del sistema.
+     */
+    public function test_no_se_puede_desactivar_al_ultimo_dueno_activo(): void
+    {
+        // Creamos el único dueño activo del sistema.
+        $dueno = UsuarioAdministrativo::create([
+            'usuario' => 'dueno123',
+            'password' => 'Password123!',
+            'rol' => 'dueno',
+            'activo' => true,
+        ]);
+
+        // Autenticamos al dueño.
+        $this->actingAs($dueno, 'web');
+
+        // Intentamos desactivar su cuenta mediante el endpoint exclusivo de estado.
+        $response = $this->patchJson(
+            route('usuarios-administrativos.estado', $dueno->id_usuario),
+            [
+                'activo' => false,
+            ]
+        );
+
+        // Verificamos que la operación sea rechazada.
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['activo']);
+
+        // Comprobamos que el dueño conserve su estado activo.
         $this->assertDatabaseHas('usuario_administrativo', [
             'id_usuario' => $dueno->id_usuario,
             'rol' => 'dueno',
@@ -304,5 +346,123 @@ class CambiarEstadoUsuarioAdministrativoTest extends TestCase
             'id_usuario' => $empleado->id_usuario,
             'activo' => true,
         ]);
+    }
+
+
+    /**
+     * Al desactivar un usuario administrativo se conserva su historial de operaciones.
+     */
+    public function test_desactivar_usuario_administrativo_no_elimina_su_historial(): void
+    {
+        // Creamos el dueño que realizará la operación.
+        $dueno = UsuarioAdministrativo::create([
+            'usuario' => 'dueno123',
+            'password' => 'Password123!',
+            'rol' => 'dueno',
+            'activo' => true,
+        ]);
+
+        // Creamos el empleado cuyo historial vamos a proteger.
+        $empleado = UsuarioAdministrativo::create([
+            'usuario' => 'empleado123',
+            'password' => 'Password123!',
+            'rol' => 'empleado',
+            'activo' => true,
+        ]);
+
+        // Creamos un cliente para registrar una membresía.
+        $cliente = Cliente::create([
+            'nombres' => 'Carlos',
+            'apellidos' => 'Gomez',
+            'documento' => '1234567890',
+            'telefono' => '3001234567',
+            'activo' => true,
+            'autorizacion_tratamiento' => true,
+            'fecha_autorizacion' => now(),
+        ]);
+
+        // Creamos un tipo de membresía.
+        $tipoMembresia = TipoMembresia::create([
+            'nombre' => 'Mensual',
+            'duracion_dias' => 30,
+            'precio' => 80000,
+            'activo' => true,
+        ]);
+
+        // Registramos una membresía a nombre del empleado.
+        $membresia = MembresiaAdquirida::create([
+            'id_cliente' => $cliente->id_cliente,
+            'id_tipo_membresia' => $tipoMembresia->id_tipo_membresia,
+            'id_usuario_registro' => $empleado->id_usuario,
+            'nombre_tipo_snapshot' => 'Mensual',
+            'duracion_dias_snapshot' => 30,
+            'fecha_inicio' => now()->toDateString(),
+            'fecha_vencimiento' => now()->addDays(29)->endOfDay(),
+            'valor_pagado' => 80000,
+            'metodo_pago' => 'efectivo',
+        ]);
+
+        // Creamos un registro de auditoría realizado por el empleado.
+        $registro = RegistroModificacion::create([
+            'id_membresia_adquirida' => $membresia->id_membresia_adquirida,
+            'id_usuario' => $empleado->id_usuario,
+            'fecha_hora' => now(),
+            'motivo' => 'Corrección del valor pagado.',
+        ]);
+
+        // Creamos el detalle de la modificación.
+        DetalleModificacion::create([
+            'id_modificacion' => $registro->id_modificacion,
+            'campo_modificado' => 'valor_pagado',
+            'valor_anterior' => '75000.00',
+            'valor_nuevo' => '80000.00',
+        ]);
+
+        // Autenticamos al dueño.
+        $this->actingAs($dueno, 'web');
+
+        // Desactivamos la cuenta del empleado.
+        $response = $this->patchJson(
+            route('usuarios-administrativos.estado', $empleado->id_usuario),
+            [
+                'activo' => false,
+            ]
+        );
+
+        // Verificamos que la desactivación haya sido exitosa.
+        $response->assertOk();
+
+        // Comprobamos que el empleado siga existiendo y esté inactivo.
+        $this->assertDatabaseHas('usuario_administrativo', [
+            'id_usuario' => $empleado->id_usuario,
+            'usuario' => 'empleado123',
+            'activo' => false,
+        ]);
+
+        // Comprobamos que se conserve la membresía registrada por el empleado.
+        $this->assertDatabaseHas('membresia_adquirida', [
+            'id_membresia_adquirida' => $membresia->id_membresia_adquirida,
+            'id_usuario_registro' => $empleado->id_usuario,
+        ]);
+
+        // Comprobamos que se conserve el registro de auditoría.
+        $this->assertDatabaseHas('registro_modificaciones', [
+            'id_modificacion' => $registro->id_modificacion,
+            'id_usuario' => $empleado->id_usuario,
+            'motivo' => 'Corrección del valor pagado.',
+        ]);
+
+        // Comprobamos que se conserve el detalle de la modificación.
+        $this->assertDatabaseHas('detalle_modificacion', [
+            'id_modificacion' => $registro->id_modificacion,
+            'campo_modificado' => 'valor_pagado',
+            'valor_anterior' => '75000.00',
+            'valor_nuevo' => '80000.00',
+        ]);
+
+        // Verificamos que no se hayan eliminado ni duplicado registros históricos.
+        $this->assertDatabaseCount('membresia_adquirida', 1);
+        $this->assertDatabaseCount('registro_modificaciones', 1);
+        $this->assertDatabaseCount('detalle_modificacion', 1);
     }
 }
