@@ -232,30 +232,91 @@ Este comando ejecuta las operaciones definidas en el script `setup` de `composer
 
 ### Datos iniciales
 
-El proyecto incluye factories y seeders para generar información ficticia que facilita el desarrollo y las pruebas manuales del backend.
+El proyecto incluye factories y seeders para generar información ficticia que facilita el desarrollo del frontend, las pruebas manuales y la validación de los distintos escenarios de negocio.
 
-La carga inicial contempla:
+La población inicial contempla las siguientes entidades:
 
 | Entidad | Registros |
 |---|---:|
-| Usuarios administrativos | 4 |
-| Clientes | 20 |
-| Tipos de membresía | 4 |
-| Membresías adquiridas | 30 |
+| Usuarios administrativos | 8 |
+| Clientes | 50 |
+| Tipos de membresía | 6 |
+| Membresías adquiridas | Entre 74 y 138 |
+| Registros de modificación | 30 |
+| Detalles de modificación | Entre 30 y 60 |
 
-Los datos generados incluyen clientes sin membresía y clientes con membresías vencidas, próximas a vencer y activas. También se generan adquisiciones históricas para facilitar la consulta de los registros.
+#### Escenarios contemplados
 
-> **Importante:** los datos iniciales son ficticios y están destinados al entorno de desarrollo.
+**Usuarios administrativos**
 
-El comando `setup` está diseñado para preparar la instalación inicial. No debe ejecutarse repetidamente sobre una instalación existente, ya que vuelve a ejecutar los seeders y genera nuevamente la clave de aplicación.
+Se generan 8 usuarios que representan diferentes condiciones de acceso:
 
-Para reconstruir completamente la base de datos y volver a cargar los datos iniciales durante el desarrollo, se puede ejecutar:
+- Un dueño activo.
+- Empleados activos.
+- Un empleado inactivo.
+- Un empleado con intentos fallidos de autenticación.
+- Un empleado con bloqueo temporal.
+
+**Clientes**
+
+Se generan 50 clientes con diferentes combinaciones de estado y autorización para el tratamiento de datos personales:
+
+- Clientes activos e inactivos.
+- Clientes con y sin autorización para el tratamiento de datos personales.
+
+La distribución de adquisiciones se organiza de la siguiente manera:
+
+- 8 clientes sin membresías adquiridas.
+- 10 clientes con una sola adquisición.
+- 32 clientes con varias adquisiciones, entre 2 y 4 registros por cliente.
+
+**Tipos de membresía**
+
+Se generan 6 tipos de membresía:
+
+- 4 tipos activos: Mensual, Trimestral, Semestral y Anual.
+- 2 tipos inactivos: Semanal y Quincenal.
+
+Algunas adquisiciones históricas están asociadas a tipos inactivos, permitiendo representar la conservación de información histórica cuando un tipo deja de ofrecerse.
+
+**Membresías adquiridas**
+
+La población contempla diferentes estados para las últimas adquisiciones de los clientes:
+
+- 14 vigentes.
+- 14 próximas a vencer.
+- 14 vencidas.
+
+También se generan adquisiciones históricas cronológicas, sin superposición de períodos, para representar el historial de membresías de los clientes.
+
+**Auditoría**
+
+Se generan 30 registros de modificación asociados a adquisiciones existentes y usuarios administrativos activos.
+
+Cada registro contiene entre uno y dos detalles de modificación, representando cambios en campos como el valor pagado y el método de pago. Los valores registrados mantienen coherencia con el estado actual de la adquisición.
+
+#### Credenciales de acceso
+
+Los usuarios generados por las factories utilizan la siguiente contraseña de demostración:
+
+- **Usuario dueño:** `admin`
+- **Contraseña:** `GymFlow2026!`
+
+Los demás usuarios tienen nombres generados aleatoriamente y utilizan la misma contraseña.
+
+> **Importante:** todos los datos y credenciales son ficticios y están destinados exclusivamente al entorno local de desarrollo. No deben utilizarse en producción.
+
+#### Reconstrucción de los datos iniciales
+
+Para reconstruir completamente la base de datos y volver a ejecutar las migraciones y seeders, utilizar:
 
 ```bash
 herd php artisan migrate:fresh --seed
 ```
 
-Este comando elimina las tablas existentes antes de ejecutar nuevamente las migraciones y los seeders. Debe utilizarse con precaución, ya que elimina la información almacenada en la base de datos.
+Este comando elimina las tablas existentes antes de ejecutar nuevamente las migraciones y los seeders. Debe utilizarse con precaución, ya que elimina toda la información almacenada en la base de datos.
+
+El comando `setup` está diseñado para preparar la instalación inicial. No debe ejecutarse repetidamente sobre una instalación existente, ya que vuelve a ejecutar los seeders y genera nuevamente la clave de aplicación.
 
 ### 5. Ejecutar el backend
 
