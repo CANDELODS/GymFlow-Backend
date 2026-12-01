@@ -2,11 +2,12 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Actions\UsuarioAdministrativo\CambiarContrasenaUsuarioAdministrativo;
 use App\Models\UsuarioAdministrativo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
-use Illuminate\Support\Facades\Auth;
 
 class CambiarContrasenaTest extends TestCase
 {
@@ -45,6 +46,40 @@ class CambiarContrasenaTest extends TestCase
         $respuesta->assertJson([
             'mensaje' => 'La contraseña se ha actualizado correctamente.',
         ]);
+    }
+
+    public function test_usuario_con_rol_empleado_puede_cambiar_su_contrasena(): void
+    {
+        // Creamos un usuario administrativo con rol empleado.
+        $usuario = UsuarioAdministrativo::create([
+            'usuario' => 'empleado_prueba',
+            'password' => 'Password123!',
+            'rol' => 'empleado',
+            'activo' => true,
+            'intentos_fallidos' => 0,
+            'bloqueado_hasta' => null,
+        ]);
+
+        // Autenticamos al usuario mediante el guard web.
+        $this->actingAs($usuario, 'web');
+
+        // Enviamos la solicitud para cambiar la contraseña.
+        $respuesta = $this->putJson(route('usuario.contrasena.update'), [
+            'contrasena_actual' => 'Password123!',
+            'contrasena_nueva' => 'NuevaPassword123!',
+            'contrasena_nueva_confirmacion' => 'NuevaPassword123!',
+        ]);
+
+        // Comprobamos que la sesión actual se haya cerrado.
+        $this->assertGuest('web');
+
+        // Comprobamos que el cambio se haya realizado correctamente.
+        $respuesta->assertOk();
+
+        // Verificamos que la nueva contraseña se haya almacenado correctamente.
+        $this->assertTrue(
+            Hash::check('NuevaPassword123!', $usuario->fresh()->password)
+        );
     }
 
     public function test_usuario_no_puede_cambiar_contrasena_si_la_actual_es_incorrecta(): void
@@ -313,5 +348,74 @@ class CambiarContrasenaTest extends TestCase
 
         // Verificamos que el usuario haya quedado desconectado.
         $this->assertGuest('web');
+    }
+
+    public function test_se_revierte_el_cambio_si_falla_la_invalidacion_de_otras_sesiones(): void
+    {
+        // Creamos un usuario administrativo para la prueba.
+        $usuario = UsuarioAdministrativo::create([
+            'usuario' => 'admin_prueba',
+            'password' => 'Password123!',
+            'rol' => 'dueno',
+            'activo' => true,
+            'intentos_fallidos' => 0,
+            'bloqueado_hasta' => null,
+        ]);
+
+        // Autenticamos al usuario mediante el guard web.
+        $this->actingAs($usuario, 'web');
+
+        // Conservamos el hash de la contraseña original.
+        $hashAnterior = $usuario->password;
+
+        // Registramos un evento que provoca un error durante la actualización del usuario
+        // al invalidar las sesiones de otros dispositivos.
+        $intentosGuardado = 0;
+
+        UsuarioAdministrativo::saving(function () use (&$intentosGuardado) {
+            $intentosGuardado++;
+
+            // El primer guardado corresponde a la nueva contraseña.
+            // El segundo corresponde a la actualización del remember_token
+            // durante logoutOtherDevices().
+            if ($intentosGuardado === 2) {
+                throw new \RuntimeException(
+                    'Error simulado durante la invalidación de otras sesiones.'
+                );
+            }
+        });
+
+        try {
+            // Ejecutamos directamente la Action para comprobar
+            // el comportamiento de la transacción.
+            app(CambiarContrasenaUsuarioAdministrativo::class)->handle(
+                $usuario,
+                'Password123!',
+                'NuevaPassword123!'
+            );
+
+            $this->fail('Se esperaba una excepción durante la invalidación de otras sesiones.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame(
+                'Error simulado durante la invalidación de otras sesiones.',
+                $exception->getMessage()
+            );
+        }
+
+        // Comprobamos que la contraseña original permanezca almacenada.
+        $this->assertSame(
+            $hashAnterior,
+            $usuario->fresh()->password
+        );
+
+        // Verificamos que la contraseña anterior siga siendo válida.
+        $this->assertTrue(
+            Hash::check('Password123!', $usuario->fresh()->password)
+        );
+
+        // Comprobamos que la nueva contraseña no haya quedado almacenada.
+        $this->assertFalse(
+            Hash::check('NuevaPassword123!', $usuario->fresh()->password)
+        );
     }
 }
