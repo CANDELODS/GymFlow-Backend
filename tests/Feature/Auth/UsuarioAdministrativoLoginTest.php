@@ -96,6 +96,11 @@ class UsuarioAdministrativoLoginTest extends TestCase
             'usuario',
         ]);
 
+        // Comprobamos que el mensaje de error se muestre en español.
+        $respuesta->assertSessionHasErrors([
+            'usuario' => 'Las credenciales proporcionadas no son correctas.',
+        ]);
+
         // Verificamos que el usuario no haya sido autenticado
         $this->assertGuest('web');
 
@@ -256,6 +261,11 @@ class UsuarioAdministrativoLoginTest extends TestCase
         // Comprobamos que Fortify rechace las credenciales
         $respuesta->assertSessionHasErrors([
             'usuario',
+        ]);
+
+        // Comprobamos que el mensaje de error se muestre en español.
+        $respuesta->assertSessionHasErrors([
+            'usuario' => 'Las credenciales proporcionadas no son correctas.',
         ]);
 
         // Verificamos que el usuario no haya sido autenticado
