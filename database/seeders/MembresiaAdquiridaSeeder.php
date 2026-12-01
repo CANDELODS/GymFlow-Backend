@@ -4,9 +4,11 @@ namespace Database\Seeders;
 
 use App\Models\Cliente;
 use App\Models\MembresiaAdquirida;
+use App\Models\TipoMembresia;
 use App\Models\UsuarioAdministrativo;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 
 class MembresiaAdquiridaSeeder extends Seeder
 {
@@ -17,50 +19,157 @@ class MembresiaAdquiridaSeeder extends Seeder
     {
         $clientes = Cliente::query()
             ->inRandomOrder()
-            ->take(15)
             ->get();
 
         $usuarios = UsuarioAdministrativo::all();
 
-        foreach ($clientes as $indice => $cliente) {
+        $tiposActivos = TipoMembresia::query()
+            ->where('activo', true)
+            ->get();
 
-            // Seleccionamos el estado correspondiente al cliente.
-            $estado = match (true) {
-                $indice < 5 => 'vencida',
-                $indice < 10 => 'porVencer',
-                default => 'activa',
-            };
+        $tiposInactivos = TipoMembresia::query()
+            ->where('activo', false)
+            ->get();
 
-            // Generamos la última adquisición del cliente.
-            $factory = MembresiaAdquirida::factory()
-                ->state([
-                    'id_cliente' => $cliente->id_cliente,
-                    'id_usuario_registro' => $usuarios->random()->id_usuario,
-                ]);
+        // Los primeros ocho clientes no tendrán adquisiciones.
+        $clientesConUnaMembresia = $clientes->slice(8, 10)->values();
 
-            $ultimaMembresia = $factory->{$estado}()->create();
+        // Los siguientes 32 clientes tendrán historiales de adquisiciones.
+        $clientesConHistorial = $clientes->slice(18)->values();
 
-            // Generamos una adquisición histórica anterior.
-            $fechaInicio = Carbon::parse($ultimaMembresia->fecha_inicio)
-                ->subDays($ultimaMembresia->duracion_dias_snapshot)
-                ->startOfDay();
+        // Distribuimos los estados de las últimas adquisiciones.
+        $estadosUnaMembresia = [
+            'activa',
+            'activa',
+            'activa',
+            'activa',
+            'porVencer',
+            'porVencer',
+            'porVencer',
+            'vencida',
+            'vencida',
+            'vencida',
+        ];
+
+        // Cuatro clientes adicionales por estado respecto al grupo anterior.
+        $estadosConHistorial = [
+            ...array_fill(0, 10, 'activa'),
+            ...array_fill(0, 11, 'porVencer'),
+            ...array_fill(0, 11, 'vencida'),
+        ];
+
+        shuffle($estadosConHistorial);
+
+        // Clientes con una sola adquisición.
+        foreach ($clientesConUnaMembresia as $indice => $cliente) {
+            $this->crearUltimaMembresia(
+                $cliente,
+                $estadosUnaMembresia[$indice],
+                $usuarios
+            );
+        }
+
+        // Clientes con múltiples adquisiciones e historial.
+        foreach ($clientesConHistorial as $indice => $cliente) {
+            $ultimaMembresia = $this->crearUltimaMembresia(
+                $cliente,
+                $estadosConHistorial[$indice],
+                $usuarios
+            );
+
+            // Cada cliente tendrá entre dos y cuatro adquisiciones en total.
+            $cantidadHistoriales = fake()->numberBetween(1, 3);
+
+            $this->crearHistorial(
+                $ultimaMembresia,
+                $cantidadHistoriales,
+                $tiposActivos,
+                $tiposInactivos,
+                $usuarios
+            );
+        }
+    }
+
+    /**
+     * Crea la adquisición más reciente de un cliente según el estado indicado.
+     */
+    private function crearUltimaMembresia(
+        Cliente $cliente,
+        string $estado,
+        Collection $usuarios
+    ): MembresiaAdquirida {
+        $factory = MembresiaAdquirida::factory()
+            ->state([
+                'id_cliente' => $cliente->id_cliente,
+                'id_usuario_registro' => $usuarios->random()->id_usuario,
+            ]);
+
+        return $factory->{$estado}()->create();
+    }
+
+    /**
+     * Genera adquisiciones históricas anteriores a la última membresía.
+     *
+     * Las adquisiciones se crean en períodos consecutivos, sin superponer
+     * sus fechas de vigencia.
+     */
+    private function crearHistorial(
+        MembresiaAdquirida $ultimaMembresia,
+        int $cantidadHistoriales,
+        Collection $tiposActivos,
+        Collection $tiposInactivos,
+        Collection $usuarios
+    ): void {
+        // La primera adquisición histórica termina el día anterior
+        // al inicio de la última membresía.
+        $fechaFinAnterior = Carbon::parse($ultimaMembresia->fecha_inicio)
+            ->subDay()
+            ->setTime(23, 59, 59);
+
+        for ($indice = 0; $indice < $cantidadHistoriales; $indice++) {
+
+            // Incorporamos tipos inactivos en parte del historial para
+            // representar planes que dejaron de ofrecerse.
+            $usarTipoInactivo = $tiposInactivos->isNotEmpty()
+                && $indice % 3 === 0;
+
+            $tipoMembresia = $usarTipoInactivo
+                ? $tiposInactivos->random()
+                : $tiposActivos->random();
+
+            $duracion = $tipoMembresia->duracion_dias;
+
+            // Calculamos las fechas respetando la duración del snapshot.
+            $fechaInicio = $fechaFinAnterior->copy()
+                ->startOfDay()
+                ->subDays($duracion - 1);
 
             $fechaVencimiento = $fechaInicio->copy()
-                ->addDays($ultimaMembresia->duracion_dias_snapshot - 1)
+                ->addDays($duracion - 1)
                 ->setTime(23, 59, 59);
 
-
             MembresiaAdquirida::factory()->create([
-                'id_cliente' => $cliente->id_cliente,
-                'id_tipo_membresia' => $ultimaMembresia->id_tipo_membresia,
-                'id_usuario_registro' => $ultimaMembresia->id_usuario_registro,
-                'nombre_tipo_snapshot' => $ultimaMembresia->nombre_tipo_snapshot,
-                'duracion_dias_snapshot' => $ultimaMembresia->duracion_dias_snapshot,
+                'id_cliente' => $ultimaMembresia->id_cliente,
+                'id_tipo_membresia' => $tipoMembresia->id_tipo_membresia,
+                'id_usuario_registro' => $usuarios->random()->id_usuario,
+                'nombre_tipo_snapshot' => $tipoMembresia->nombre,
+                'duracion_dias_snapshot' => $duracion,
                 'fecha_inicio' => $fechaInicio,
                 'fecha_vencimiento' => $fechaVencimiento,
-                'valor_pagado' => $ultimaMembresia->valor_pagado,
-                'metodo_pago' => $ultimaMembresia->metodo_pago,
+                'valor_pagado' => $tipoMembresia->precio,
+                'metodo_pago' => fake()->randomElement([
+                    'efectivo',
+                    'nequi',
+                    'bancolombia',
+                    'otro',
+                ]),
             ]);
+
+            // La siguiente adquisición histórica debe terminar
+            // el día anterior al inicio de la que acabamos de crear.
+            $fechaFinAnterior = $fechaInicio->copy()
+                ->subDay()
+                ->setTime(23, 59, 59);
         }
     }
 }

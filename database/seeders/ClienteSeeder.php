@@ -12,6 +12,28 @@ class ClienteSeeder extends Seeder
      */
     public function run(): void
     {
-        Cliente::factory()->count(20)->create();
+        // Clientes activos que han autorizado el tratamiento de sus datos.
+        Cliente::factory()
+            ->count(35)
+            ->create();
+
+        // Clientes inactivos que sí cuentan con autorización.
+        Cliente::factory()
+            ->count(8)
+            ->inactivo()
+            ->create();
+
+        // Clientes activos que no han autorizado el tratamiento de sus datos.
+        Cliente::factory()
+            ->count(5)
+            ->sinAutorizacion()
+            ->create();
+
+        // Clientes inactivos que tampoco han autorizado el tratamiento de sus datos.
+        Cliente::factory()
+            ->count(2)
+            ->inactivo()
+            ->sinAutorizacion()
+            ->create();
     }
 }

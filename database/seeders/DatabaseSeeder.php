@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             ClienteSeeder::class,
             TipoMembresiaSeeder::class,
             MembresiaAdquiridaSeeder::class,
+            AuditoriaSeeder::class,
         ]);
     }
 }
