@@ -348,6 +348,41 @@ class ConsultarMembresiasClienteTest extends TestCase
             );
     }
 
+    public function test_si_la_membresia_mas_reciente_esta_vencida_se_conserva_el_historial(): void
+    {
+        $this->travelTo(now()->startOfDay());
+
+        $dueno = $this->crearUsuario('dueno', 'dueno.ultima.vencida');
+        $cliente = $this->crearCliente();
+
+        // Registramos una adquisición anterior.
+        $this->crearAdquisicion(
+            $cliente,
+            $dueno,
+            now()->subDays(60)->toDateString()
+        );
+
+        // Registramos la adquisición más reciente, también vencida.
+        $ultimaMembresia = $this->crearAdquisicion(
+            $cliente,
+            $dueno,
+            now()->subDays(30)->toDateString()
+        );
+
+        $this->actingAs($dueno, 'web');
+
+        $response = $this->getJson(
+            route('cliente.membresias.index', $cliente->id_cliente)
+        );
+
+        $response->assertOk()
+            ->assertJsonPath('membresia_vigente', null)
+            ->assertJsonCount(2, 'historial.data')
+            ->assertJsonPath('historial.meta.total', 2)
+            ->assertJsonPath('historial.data.0.id_membresia_adquirida', $ultimaMembresia->id_membresia_adquirida)
+            ->assertJsonPath('historial.data.0.estado', 'vencida');
+    }
+
     public function test_el_historial_se_ordena_desde_la_adquisicion_mas_reciente(): void
     {
         // Fijamos la fecha actual para que la prueba sea predecible.
