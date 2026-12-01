@@ -12,36 +12,36 @@ class TipoMembresiaFactory extends Factory
 {
     protected $model = TipoMembresia::class;
 
-
+    /**
+     * Define los atributos predeterminados de un tipo de membresía.
+     *
+     * Genera nombres únicos y valores aleatorios válidos para
+     * facilitar la creación de diferentes tipos de membresía.
+     */
     public function definition(): array
     {
-        // Definimos los planes disponibles y sus características.
-        $planes = [
-            'Mensual' => [
-                'duracion_dias' => 30,
-                'precio' => 80000,
-            ],
-            'Trimestral' => [
-                'duracion_dias' => 90,
-                'precio' => 210000,
-            ],
-            'Semestral' => [
-                'duracion_dias' => 180,
-                'precio' => 380000,
-            ],
-            'Anual' => [
-                'duracion_dias' => 365,
-                'precio' => 700000,
-            ],
-        ];
-
-        // Seleccionamos un nombre de plan que no se haya utilizado.
-        $nombre = fake()->unique()->randomElement(array_keys($planes));
-
         return [
-            'nombre' => $nombre,
-            ...$planes[$nombre],
+            // Genera un nombre único para evitar conflictos con la restricción UNIQUE.
+            'nombre' => 'Plan ' . fake()->unique()->words(2, true),
+
+            // La duración debe ser mayor que cero.
+            'duracion_dias' => fake()->numberBetween(1, 365),
+
+            // El precio debe ser mayor que cero.
+            'precio' => fake()->randomFloat(2, 10000, 1000000),
+
+            // Los tipos de membresía estarán activos por defecto.
             'activo' => true,
         ];
+    }
+
+    /**
+     * Genera un tipo de membresía deshabilitado.
+     */
+    public function inactivo(): static
+    {
+        return $this->state([
+            'activo' => false,
+        ]);
     }
 }

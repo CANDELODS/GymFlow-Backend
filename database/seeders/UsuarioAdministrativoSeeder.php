@@ -12,10 +12,43 @@ class UsuarioAdministrativoSeeder extends Seeder
      */
     public function run(): void
     {
-        UsuarioAdministrativo::factory()->dueno()->create([
-            'usuario' => 'admin',
-        ]);
+        // Usuario principal del sistema.
+        UsuarioAdministrativo::factory()
+            ->dueno()
+            ->create([
+                'usuario' => 'admin',
+            ]);
 
-        UsuarioAdministrativo::factory()->count(3)->create();
+        // Cuatro empleados activos y sin intentos fallidos.
+        UsuarioAdministrativo::factory()
+            ->count(4)
+            ->empleado()
+            ->create();
+
+        // Empleado deshabilitado.
+        UsuarioAdministrativo::factory()
+            ->empleado()
+            ->inactivo()
+            ->create([
+                'usuario' => 'empleado.inactivo',
+            ]);
+
+        // Empleado activo con intentos fallidos, pero sin bloqueo.
+        UsuarioAdministrativo::factory()
+            ->empleado()
+            ->state([
+                'intentos_fallidos' => 3,
+            ])
+            ->create([
+                'usuario' => 'empleado.intentos',
+            ]);
+
+        // Empleado bloqueado temporalmente por alcanzar el máximo de intentos.
+        UsuarioAdministrativo::factory()
+            ->empleado()
+            ->bloqueado()
+            ->create([
+                'usuario' => 'empleado.bloqueado',
+            ]);
     }
 }
