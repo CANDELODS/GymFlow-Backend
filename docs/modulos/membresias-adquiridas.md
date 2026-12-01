@@ -2,30 +2,44 @@
 
 ## 1. Objetivo y alcance
 
-El módulo de gestión de membresías adquiridas permite registrar y actualizar las membresías que los clientes adquieren en el gimnasio, asociando cada registro con un cliente, un tipo de membresía y el usuario administrativo responsable de realizar la operación.
+El módulo de gestión de membresías adquiridas permite consultar, registrar y actualizar las membresías que los clientes adquieren en el gimnasio.
 
-El registro contempla la selección de un cliente activo, un tipo de membresía disponible, la fecha de inicio, el valor pagado y el método de pago utilizado. A partir de la duración del tipo de membresía seleccionado, el sistema calcula automáticamente la fecha de vencimiento.
+Cada adquisición se relaciona con un cliente, un tipo de membresía y el usuario administrativo responsable de realizar el registro.
+
+El módulo contempla tres funcionalidades:
+
+- **RF10:** Consultar la información de las membresías de un cliente.
+- **RF14:** Registrar una membresía adquirida.
+- **RF15:** Actualizar una membresía adquirida.
+
+La consulta permite identificar la membresía vigente de un cliente y revisar su historial de adquisiciones. El historial se presenta ordenado desde la adquisición más reciente y se pagina de cinco en cinco registros.
+
+El registro contempla la selección de un cliente activo, un tipo de membresía disponible, la fecha de inicio, el valor pagado y el método de pago. A partir de la duración del tipo de membresía seleccionado, el sistema calcula automáticamente la fecha de vencimiento.
 
 La actualización permite modificar parcial o simultáneamente el cliente, el tipo de membresía, la fecha de inicio, el valor pagado y el método de pago. Cuando cambia la fecha de inicio o el tipo de membresía, el sistema recalcula automáticamente la fecha de vencimiento.
 
-Una característica importante del módulo es la conservación de la información histórica. Al registrar una membresía adquirida, se almacenan snapshots del nombre y la duración del tipo de membresía seleccionado. De esta manera, las modificaciones posteriores realizadas sobre el tipo original no alteran la información de la adquisición. Cuando se actualiza el tipo de membresía de una adquisición, los snapshots se actualizan con la información del nuevo tipo seleccionado.
+Una característica importante del módulo es la conservación de la información histórica. Al registrar una membresía adquirida, se almacenan snapshots del nombre y la duración del tipo de membresía seleccionado. De esta manera, las modificaciones posteriores realizadas sobre el tipo original no alteran la información de la adquisición.
+
+Cuando se actualiza el tipo de membresía de una adquisición, los snapshots se actualizan con la información del nuevo tipo seleccionado.
 
 Adicionalmente, las modificaciones realizadas sobre una membresía adquirida generan registros de auditoría que permiten identificar al usuario administrativo responsable, el motivo de la modificación y los valores anteriores y nuevos de cada campo modificado.
 
-Las operaciones de registro están disponibles para usuarios administrativos con rol Dueño o Empleado, mientras que la actualización está restringida exclusivamente al rol Dueño.
+La consulta y el registro están disponibles para usuarios administrativos con rol Dueño o Empleado. La actualización está restringida exclusivamente al rol Dueño.
 
 ### Funcionalidades implementadas
 
+- Consulta de la membresía vigente y el historial de adquisiciones de un cliente.
+- Consulta de membresías de clientes activos e inactivos.
+- Ordenamiento del historial desde la adquisición más reciente.
+- Paginación del historial en grupos de cinco registros.
+- Inclusión de la información del usuario administrativo que registró cada adquisición.
 - Registro de membresías adquiridas para clientes activos.
 - Asociación de la adquisición con un tipo de membresía activo.
 - Registro automático del usuario administrativo responsable.
 - Definición de la fecha de inicio de la membresía.
 - Cálculo automático de la fecha de vencimiento según la duración del tipo de membresía.
-- Registro del valor pagado.
-- Selección del método de pago entre las opciones permitidas.
+- Registro del valor pagado y el método de pago.
 - Conservación de snapshots del nombre y duración del tipo de membresía.
-- Protección de la información histórica ante modificaciones posteriores del tipo de membresía.
-- Conservación de las adquisiciones existentes cuando se desactiva un tipo de membresía.
 - Actualización parcial o simultánea de los datos de una membresía adquirida.
 - Cambio del cliente asociado a una membresía adquirida.
 - Cambio del tipo de membresía y actualización de sus snapshots.
@@ -33,12 +47,10 @@ Las operaciones de registro están disponibles para usuarios administrativos con
 - Registro del motivo de cada modificación.
 - Auditoría de los campos modificados, conservando los valores anteriores y nuevos.
 - Identificación del usuario administrativo responsable de cada modificación.
-- Validación de los datos mediante Form Requests.
 - Protección de las operaciones mediante autenticación y verificación del estado de la cuenta.
 - Restricción de la actualización al rol Dueño.
 - Ejecución de las operaciones mediante transacciones de base de datos.
 - Control de concurrencia entre el registro de una adquisición y la desactivación de su tipo de membresía.
-- Validación automatizada de los escenarios de registro, actualización, permisos, reglas de negocio e integridad transaccional.
 
 ## 2. Tecnologías utilizadas
 
@@ -62,11 +74,48 @@ Configuraciones principales:
 
 - Tabla personalizada: `membresia_adquirida`.
 - Clave primaria: `id_membresia_adquirida`.
-- Representa la adquisición de una membresía por parte de un cliente.
 - Almacena la referencia al cliente, al tipo de membresía y al usuario administrativo que realizó el registro.
 - Conserva los snapshots del nombre y la duración del tipo de membresía.
 - Almacena la fecha de inicio, la fecha de vencimiento, el valor pagado y el método de pago.
 - Define las conversiones de los atributos correspondientes a fechas y valores numéricos.
+
+También establece las relaciones con el cliente, el tipo de membresía, el usuario que registró la adquisición y los registros de modificaciones.
+
+### ConsultarMembresiasClienteRequest
+
+Archivo: `app/Http/Requests/Cliente/ConsultarMembresiasClienteRequest.php`
+
+Valida y autoriza las solicitudes de consulta de membresías de un cliente.
+
+**Autorización:**
+
+Permite realizar la operación a usuarios autenticados con rol `dueno` o `empleado`.
+
+**Parámetros validados:**
+
+- `page`: opcional, debe ser un número entero mayor o igual a 1.
+
+También proporciona mensajes de validación personalizados en español.
+
+### ConsultarMembresiasCliente
+
+Archivo: `app/Actions/Cliente/ConsultarMembresiasCliente.php`
+
+Centraliza la consulta de la membresía vigente y el historial de adquisiciones de un cliente.
+
+Responsabilidades:
+
+1. Consultar la adquisición más reciente del cliente.
+2. Determinar si dicha adquisición continúa vigente, comparando su fecha de vencimiento con la fecha actual.
+3. Recuperar la información del usuario administrativo que registró la adquisición.
+4. Presentar la membresía vigente en una sección independiente.
+5. Consultar el historial de adquisiciones del cliente.
+6. Ordenar el historial por fecha de inicio, fecha de creación e identificador, en orden descendente.
+7. Excluir del historial la membresía vigente cuando esta se presenta por separado.
+8. Paginar el historial en grupos de cinco registros.
+9. Conservar los parámetros de consulta en los enlaces de paginación.
+
+Si el cliente no tiene adquisiciones, la operación devuelve una membresía vigente nula y un historial vacío.
 
 ### RegistrarMembresiaAdquiridaRequest
 
@@ -78,17 +127,15 @@ Valida y autoriza las solicitudes de registro de membresías adquiridas.
 
 Permite realizar la operación a usuarios autenticados con rol `dueno` o `empleado`.
 
-**Campos validados:**
+Los campos validados son:
 
-- `id_cliente`: obligatorio, de tipo entero y debe corresponder a un cliente existente y activo.
-- `id_tipo_membresia`: obligatorio, de tipo entero y debe corresponder a un tipo de membresía existente y activo.
+- `id_cliente`: obligatorio, entero y debe corresponder a un cliente existente y activo.
+- `id_tipo_membresia`: obligatorio, entero y debe corresponder a un tipo de membresía existente y activo.
 - `fecha_inicio`: obligatoria, debe cumplir el formato `Y-m-d` y no puede ser posterior a la fecha actual.
-- `valor_pagado`: obligatorio, de tipo numérico y mayor que cero.
-- `metodo_pago`: obligatorio, de tipo texto y debe pertenecer a las opciones permitidas: `efectivo`, `nequi`, `bancolombia` u `otro`.
+- `valor_pagado`: obligatorio, numérico y mayor que cero.
+- `metodo_pago`: obligatorio, texto y debe pertenecer a las opciones permitidas: `efectivo`, `nequi`, `bancolombia` u `otro`.
 
-Las reglas de validación correspondientes a los campos de la membresía se obtienen mediante la clase `ReglasMembresiaAdquirida`, evitando duplicar las mismas definiciones en los diferentes componentes del sistema.
-
-El Form Request también proporciona mensajes de validación personalizados en español y atributos descriptivos para los errores.
+Las reglas de validación correspondientes a los campos de la membresía se obtienen mediante la clase `ReglasMembresiaAdquirida`, evitando duplicar las mismas definiciones en diferentes componentes del sistema.
 
 La fecha de vencimiento no se recibe desde el frontend, ya que es calculada por el backend a partir de la fecha de inicio y la duración del tipo de membresía.
 
@@ -104,12 +151,12 @@ Permite realizar la operación exclusivamente a usuarios autenticados con rol `d
 
 **Campos validados:**
 
-- `id_cliente`: opcional; cuando se envía, debe ser de tipo entero y corresponder a un cliente existente y activo.
-- `id_tipo_membresia`: opcional; cuando se envía, debe ser de tipo entero y corresponder a un tipo de membresía existente y activo.
-- `fecha_inicio`: opcional; cuando se envía, debe cumplir las reglas de validación de fecha establecidas para la membresía.
-- `valor_pagado`: opcional; cuando se envía, debe ser numérico y cumplir la restricción de valor positivo.
+- `id_cliente`: opcional; cuando se envía, debe ser entero y corresponder a un cliente existente y activo.
+- `id_tipo_membresia`: opcional; cuando se envía, debe ser entero y corresponder a un tipo de membresía existente y activo.
+- `fecha_inicio`: opcional; cuando se envía, debe cumplir el formato `Y-m-d` y no puede ser posterior a la fecha actual.
+- `valor_pagado`: opcional; cuando se envía, debe ser numérico y mayor que cero.
 - `metodo_pago`: opcional; cuando se envía, debe pertenecer a las opciones permitidas: `efectivo`, `nequi`, `bancolombia` u `otro`.
-- `motivo`: obligatorio, de tipo texto, no puede estar vacío y tiene una longitud máxima de 255 caracteres.
+- `motivo`: obligatorio, de tipo texto, no puede contener únicamente espacios y tiene una longitud máxima de 255 caracteres.
 
 El Request utiliza reglas de actualización parcial mediante `sometimes|required`, por lo que únicamente valida los campos modificables que se envían en la solicitud.
 
@@ -131,7 +178,7 @@ La clase proporciona tres métodos estáticos:
 
 Esta implementación permite reutilizar las mismas reglas de validación en diferentes componentes del sistema, manteniendo la consistencia de las validaciones y evitando duplicar código.
 
-Actualmente, la clase es utilizada por `RegistrarMembresiaAdquiridaRequest` y también permite su reutilización en otros procesos, como el registro de clientes con su primera membresía.
+Actualmente, la clase es utilizada por `RegistrarMembresiaAdquiridaRequest` y permite su reutilización en otros procesos, como el registro de clientes con su primera membresía.
 
 La clase no contiene lógica de negocio ni ejecuta operaciones sobre la base de datos; su responsabilidad se limita a proporcionar las definiciones necesarias para validar los datos de una membresía adquirida.
 
@@ -147,7 +194,7 @@ Responsabilidades:
 
 1. Recibir los datos previamente validados.
 2. Consultar el tipo de membresía seleccionado y comprobar que continúe activo.
-3. Bloquear el registro del tipo de membresía mediante `lockForUpdate()`, evitando que otra operación concurrente lo modifique mientras se realiza el registro.
+3. Bloquear el registro del tipo de membresía mediante `lockForUpdate()`.
 4. Obtener el nombre y la duración actuales del tipo de membresía.
 5. Calcular la fecha de vencimiento utilizando la fecha de inicio y la duración correspondiente.
 6. Registrar la adquisición con la información del cliente, el tipo de membresía y el usuario administrativo responsable.
@@ -156,6 +203,8 @@ Responsabilidades:
 9. Devolver la membresía adquirida registrada.
 
 La operación utiliza `auth()->id()` para obtener automáticamente el identificador del usuario administrativo autenticado que realiza el registro.
+
+El bloqueo del tipo de membresía permite coordinar esta operación con la desactivación de tipos de membresía, evitando que ambas operaciones trabajen simultáneamente sobre estados contradictorios.
 
 ### ActualizarMembresiaAdquirida
 
@@ -168,16 +217,17 @@ La operación se ejecuta dentro de una transacción mediante `DB::transaction()`
 Responsabilidades:
 
 1. Recibir la membresía adquirida y los datos previamente validados.
-2. Bloquear el registro de la membresía adquirida mediante `lockForUpdate()`.
+2. Bloquear el registro de la membresía adquirida.
 3. Separar el motivo de modificación de los campos que se actualizarán.
 4. Comprobar que el cliente seleccionado exista y se encuentre activo cuando se solicita un cambio de cliente.
 5. Comprobar que el tipo de membresía seleccionado exista y se encuentre activo cuando se solicita un cambio de tipo.
 6. Actualizar los snapshots del nombre y la duración cuando cambia el tipo de membresía.
-7. Identificar los cambios reales en los campos modificables, evitando registrar modificaciones cuando los valores enviados son idénticos a los existentes.
-8. Recalcular la fecha de vencimiento cuando cambia la fecha de inicio o el tipo de membresía, utilizando la duración correspondiente.
-9. Guardar los cambios realizados en la membresía adquirida.
-10. Despachar el evento `MembresiaAdquiridaModificadaEvent` con la membresía actualizada, el usuario responsable, el motivo y los campos modificados.
-11. Devolver la membresía adquirida actualizada.
+7. Identificar los cambios reales en los campos modificables.
+8. Evitar registrar modificaciones cuando los valores enviados son idénticos a los existentes.
+9. Recalcular la fecha de vencimiento cuando cambia la fecha de inicio o el tipo de membresía.
+10. Guardar los cambios realizados en la membresía adquirida.
+11. Despachar el evento `MembresiaAdquiridaModificadaEvent` con la membresía actualizada, el usuario responsable, el motivo y los campos modificados.
+12. Devolver la membresía adquirida actualizada.
 
 La operación utiliza una transacción para garantizar que la actualización de la membresía y el registro de auditoría se mantengan como una sola unidad de trabajo. Si ocurre una excepción durante la operación, los cambios se revierten.
 
@@ -185,25 +235,15 @@ La operación utiliza una transacción para garantizar que la actualización de 
 
 Archivo: `app/Http/Controllers/MembresiaAdquiridaController.php`
 
-Coordina las solicitudes HTTP relacionadas con el registro y la actualización de membresías adquiridas.
+Coordina las solicitudes HTTP relacionadas con la consulta, el registro y la actualización de membresías adquiridas.
 
-Implementa los métodos `store()` y `update()`.
+Implementa los métodos:
 
-**Responsabilidades de `store()`:**
+- `porCliente()`: consulta la membresía vigente y el historial de adquisiciones de un cliente.
+- `store()`: registra una nueva membresía adquirida.
+- `update()`: actualiza una membresía adquirida existente.
 
-1. Recibir la solicitud mediante `RegistrarMembresiaAdquiridaRequest`.
-2. Obtener los datos previamente validados.
-3. Ejecutar la acción `RegistrarMembresiaAdquirida`.
-4. Transformar el resultado mediante `MembresiaAdquiridaResource`.
-5. Devolver una respuesta JSON con HTTP `201 Created`, un mensaje de confirmación y los datos de la membresía adquirida.
-
-**Responsabilidades de `update()`:**
-
-1. Recibir la solicitud mediante `ActualizarMembresiaAdquiridaRequest`.
-2. Obtener los datos previamente validados.
-3. Ejecutar la acción `ActualizarMembresiaAdquirida`.
-4. Transformar el resultado mediante `MembresiaAdquiridaResource`.
-5. Devolver una respuesta JSON con HTTP `200 OK`, un mensaje de confirmación y los datos de la membresía adquirida actualizada.
+El controlador recibe las solicitudes mediante los Form Requests correspondientes, ejecuta las acciones de negocio y transforma los resultados mediante `MembresiaAdquiridaResource`.
 
 ### MembresiaAdquiridaResource
 
@@ -211,7 +251,7 @@ Archivo: `app/Http/Resources/MembresiaAdquiridaResource.php`
 
 Transforma el modelo `MembresiaAdquirida` en una respuesta JSON controlada.
 
-Expone los datos correspondientes a:
+Expone los siguientes atributos:
 
 - `id_membresia_adquirida`
 - `id_cliente`
@@ -223,8 +263,11 @@ Expone los datos correspondientes a:
 - `fecha_vencimiento`
 - `valor_pagado`
 - `metodo_pago`
+- `estado`
 
-Las fechas se presentan con formatos definidos para facilitar su interpretación desde el frontend.
+El estado de la membresía se calcula mediante `EstadoMembresia::calcular()` a partir de la fecha de vencimiento.
+
+Cuando las relaciones correspondientes están cargadas, también incluye información del usuario administrativo que registró la adquisición, del cliente y del tipo de membresía.
 
 ### MembresiaAdquiridaModificadaEvent
 
@@ -239,7 +282,7 @@ Transporta la información necesaria para registrar la modificación:
 - El motivo de la modificación.
 - Los campos que fueron modificados, incluyendo sus valores anteriores y nuevos.
 
-Este evento permite desacoplar la operación de actualización de la lógica encargada de registrar la auditoría.
+El evento permite desacoplar la operación de actualización de la lógica encargada de registrar la auditoría.
 
 ### RegistrarModificacionMembresiaListener
 
@@ -252,11 +295,9 @@ Responsabilidades:
 1. Recibir el evento de modificación.
 2. Crear un registro general en `registro_modificaciones`.
 3. Asociar el registro con la membresía adquirida y el usuario administrativo responsable.
-4. Almacenar el motivo de la modificación.
+4. Almacenar el motivo de la modificación y la fecha y hora correspondiente.
 5. Registrar cada campo modificado en `detalle_modificacion`.
 6. Conservar el nombre del campo y sus valores anteriores y nuevos.
-
-El listener permite mantener un historial de las modificaciones realizadas sin incorporar la lógica de auditoría directamente en el controlador.
 
 El registro de auditoría se ejecuta dentro de la transacción iniciada por la Action de actualización. De esta manera, si ocurre un error durante el proceso, la modificación de la membresía y sus registros de auditoría se revierten conjuntamente.
 
@@ -292,11 +333,50 @@ Permite identificar de manera independiente cada cambio realizado durante una ac
 
 ## 4. Flujos de operación
 
-El registro y la actualización de membresías adquiridas se realizan mediante solicitudes HTTP `POST` y `PATCH`, respectivamente.
+### Consulta de membresías de un cliente
 
-### Endpoint de registro
+La consulta se realiza mediante una solicitud HTTP `GET`.
+
+**Endpoint:**
+
+`GET /api/clientes/{cliente}/membresias`
+
+**Nombre de ruta:** `cliente.membresias.index`
+
+La operación está protegida mediante `auth:sanctum` y `usuario.activo`. El acceso está disponible para usuarios administrativos con rol `dueno` o `empleado`.
+
+**Parámetro opcional:**
+
+| Parámetro | Descripción | Valores |
+|---|---|---|
+| `page` | Página del historial que se desea consultar. | Entero mayor o igual a 1. |
+
+**Proceso de consulta:**
+
+1. El usuario administrativo solicita las membresías de un cliente.
+2. El frontend envía una solicitud `GET /api/clientes/{cliente}/membresias`.
+3. Laravel comprueba la autenticación y el estado activo de la cuenta.
+4. `ConsultarMembresiasClienteRequest` autoriza la operación y valida los parámetros recibidos.
+5. `MembresiaAdquiridaController` recibe el cliente y ejecuta la acción `ConsultarMembresiasCliente`.
+6. La acción consulta la adquisición más reciente y determina si continúa vigente.
+7. Si existe una membresía vigente, se presenta por separado del historial.
+8. La acción consulta las adquisiciones anteriores, ordenándolas desde la más reciente y excluyendo la membresía vigente cuando corresponda.
+9. El historial se pagina de cinco en cinco registros.
+10. El backend devuelve HTTP `200 OK` con la membresía vigente y el historial de adquisiciones.
+
+Si el cliente no tiene membresías adquiridas, la respuesta contiene una membresía vigente nula y un historial vacío.
+
+Cuando la última adquisición está vencida, no se presenta como membresía vigente y permanece dentro del historial.
+
+### Registro de una membresía adquirida
+
+El registro se realiza mediante una solicitud HTTP `POST`.
+
+**Endpoint:**
 
 `POST /api/membresias-adquiridas`
+
+**Nombre de ruta:** `membresias-adquiridas.store`
 
 **Middlewares aplicados:**
 
@@ -305,69 +385,84 @@ El registro y la actualización de membresías adquiridas se realizan mediante s
 
 La autorización por rol se realiza mediante `RegistrarMembresiaAdquiridaRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
 
-**Nombre de ruta:**
+**Proceso de registro:**
 
-`membresias-adquiridas.store`
+1. El usuario administrativo envía una solicitud `POST /api/membresias-adquiridas` con los datos del cliente, tipo de membresía, fecha de inicio, valor pagado y método de pago.
+2. Laravel comprueba la autenticación mediante `auth:sanctum`.
+3. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
+4. `RegistrarMembresiaAdquiridaRequest` autoriza la operación y valida los datos recibidos.
+5. `MembresiaAdquiridaController` obtiene los datos previamente validados.
+6. El controlador ejecuta la acción `RegistrarMembresiaAdquirida`.
+7. La acción inicia una transacción y consulta el tipo de membresía seleccionado, comprobando que se encuentre activo.
+8. La acción bloquea el registro del tipo de membresía mediante `lockForUpdate()`.
+9. Se obtienen el nombre y la duración del tipo de membresía para almacenarlos como snapshots.
+10. Se calcula automáticamente la fecha de vencimiento.
+11. Se registra la membresía adquirida con los datos recibidos y los valores calculados.
+12. La transacción confirma la operación.
+13. `MembresiaAdquiridaResource` transforma el modelo registrado.
+14. El backend devuelve HTTP `201 Created` con un mensaje de confirmación y los datos de la adquisición.
 
-### Proceso de registro
+**Respuesta exitosa:**
 
-El proceso sigue este orden:
+```json
+{
+    "mensaje": "Membresía adquirida registrada correctamente.",
+    "membresia_adquirida": {
+        "id_membresia_adquirida": 1,
+        "id_cliente": 1,
+        "id_tipo_membresia": 1,
+        "id_usuario_registro": 1,
+        "nombre_tipo_snapshot": "Mensual",
+        "duracion_dias_snapshot": 30,
+        "fecha_inicio": "2026-11-01",
+        "fecha_vencimiento": "2026-11-30 23:59:59",
+        "valor_pagado": "80000.00",
+        "metodo_pago": "efectivo",
+        "estado": "..."
+    }
+}
+```
 
-1. El usuario administrativo accede a la funcionalidad de registro de membresías adquiridas.
-2. El frontend envía una solicitud `POST /api/membresias-adquiridas` con los datos del cliente, tipo de membresía, fecha de inicio, valor pagado y método de pago.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `RegistrarMembresiaAdquiridaRequest` autoriza la operación y valida los datos recibidos.
-6. `MembresiaAdquiridaController` obtiene los datos previamente validados.
-7. El controlador ejecuta la acción `RegistrarMembresiaAdquirida`.
-8. La acción inicia una transacción y consulta el tipo de membresía seleccionado, comprobando que se encuentre activo.
-9. La acción bloquea el registro del tipo de membresía mediante `lockForUpdate()`.
-10. Se obtienen el nombre y la duración del tipo de membresía para almacenarlos como snapshots.
-11. Se calcula automáticamente la fecha de vencimiento.
-12. Se registra la membresía adquirida con los datos recibidos y los valores calculados.
-13. La transacción confirma la operación.
-14. `MembresiaAdquiridaResource` transforma el modelo registrado.
-15. El backend devuelve HTTP `201 Created` con un mensaje de confirmación y los datos de la adquisición.
+Los valores son ilustrativos. El estado se calcula a partir de la fecha de vencimiento.
 
-### Endpoint de actualización
+### Actualización de una membresía adquirida
+
+La actualización se realiza mediante una solicitud HTTP `PATCH`.
+
+**Endpoint:**
 
 `PATCH /api/membresias-adquiridas/{membresiaAdquirida}`
+
+**Nombre de ruta:** `membresias-adquiridas.update`
 
 **Middlewares aplicados:**
 
 - `auth:sanctum`: requiere autenticación.
 - `usuario.activo`: impide el acceso a cuentas desactivadas.
-- `rol.administrativo`: dueno: solo permite el accesi a usuarios administrativos con el rol dueno.
+- `rol.administrativo:dueno`: restringe el acceso al rol Dueño.
 
-La autorización por rol se realiza mediante `ActualizarMembresiaAdquiridaRequest`, que permite únicamente a usuarios con rol `dueno`.
+La autorización también se realiza mediante `ActualizarMembresiaAdquiridaRequest`, que permite únicamente a usuarios con rol `dueno`.
 
-**Nombre de ruta:**
+**Proceso de actualización:**
 
-`membresias-adquiridas.update`
-
-### Proceso de actualización
-
-El proceso sigue este orden:
-
-1. El dueño accede a la funcionalidad de actualización de una membresía adquirida.
-2. El frontend envía una solicitud `PATCH /api/membresias-adquiridas/{membresiaAdquirida}` con uno o varios campos modificables y el motivo de la modificación.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `ActualizarMembresiaAdquiridaRequest` autoriza la operación y valida los datos recibidos.
-6. `MembresiaAdquiridaController` obtiene los datos previamente validados.
-7. El controlador ejecuta la acción `ActualizarMembresiaAdquirida`.
-8. La acción inicia una transacción y bloquea el registro de la membresía adquirida mediante `lockForUpdate()`.
-9. Cuando se solicita un cambio de cliente, comprueba que el cliente seleccionado exista y se encuentre activo.
-10. Cuando se solicita un cambio de tipo de membresía, comprueba que el nuevo tipo exista y se encuentre activo.
-11. Si cambia el tipo de membresía, actualiza los snapshots del nombre y la duración.
-12. Identifica los campos cuyos valores realmente cambiaron y evita registrar modificaciones cuando no existen cambios efectivos.
-13. Si cambia la fecha de inicio o el tipo de membresía, calcula nuevamente la fecha de vencimiento.
-14. Guarda los cambios realizados en la membresía adquirida.
-15. Despacha el evento `MembresiaAdquiridaModificadaEvent` con la información de la modificación.
-16. `RegistrarModificacionMembresiaListener` recibe el evento y registra la información general y el detalle de los campos modificados.
-17. La transacción confirma la actualización y los registros de auditoría.
-18. `MembresiaAdquiridaResource` transforma el modelo actualizado.
-19. El backend devuelve HTTP `200 OK` con un mensaje de confirmación y los datos de la membresía adquirida actualizada.
+1. El dueño envía una solicitud `PATCH /api/membresias-adquiridas/{membresiaAdquirida}` con uno o varios campos modificables y el motivo de la modificación.
+2. Laravel comprueba la autenticación y el estado activo de la cuenta.
+3. El middleware `rol.administrativo:dueno` comprueba que el usuario tenga el rol requerido.
+4. `ActualizarMembresiaAdquiridaRequest` autoriza la operación y valida los datos recibidos.
+5. `MembresiaAdquiridaController` obtiene los datos previamente validados.
+6. El controlador ejecuta la acción `ActualizarMembresiaAdquirida`.
+7. La acción inicia una transacción y bloquea el registro de la membresía adquirida mediante `lockForUpdate()`.
+8. Cuando se solicita un cambio de cliente, comprueba que el cliente seleccionado exista y se encuentre activo.
+9. Cuando se solicita un cambio de tipo de membresía, comprueba que el nuevo tipo exista y se encuentre activo.
+10. Si cambia el tipo de membresía, actualiza los snapshots del nombre y la duración.
+11. Identifica los campos cuyos valores realmente cambiaron y evita registrar modificaciones cuando no existen cambios efectivos.
+12. Si cambia la fecha de inicio o el tipo de membresía, calcula nuevamente la fecha de vencimiento.
+13. Guarda los cambios realizados en la membresía adquirida.
+14. Despacha el evento `MembresiaAdquiridaModificadaEvent` con la información de la modificación.
+15. `RegistrarModificacionMembresiaListener` recibe el evento y registra la información general y el detalle de los campos modificados.
+16. La transacción confirma la actualización y los registros de auditoría.
+17. `MembresiaAdquiridaResource` transforma el modelo actualizado.
+18. El backend devuelve HTTP `200 OK` con un mensaje de confirmación y los datos de la membresía adquirida actualizada.
 
 Si ocurre una excepción durante la actualización o el registro de auditoría, la transacción revierte los cambios realizados.
 
@@ -391,51 +486,15 @@ Durante la actualización, este cálculo se vuelve a ejecutar cuando cambia la f
 
 El cálculo se realiza en el backend, por lo que el frontend no puede establecer arbitrariamente la fecha de vencimiento.
 
-### Respuesta exitosa del registro
-
-La API devuelve una respuesta JSON con la siguiente estructura:
-
-```json
-{
-    "mensaje": "Membresía adquirida registrada correctamente.",
-    "membresia_adquirida": {
-        "id_membresia_adquirida": 1,
-        "id_cliente": 1,
-        "id_tipo_membresia": 1,
-        "id_usuario_registro": 1,
-        "nombre_tipo_snapshot": "Mensual",
-        "duracion_dias_snapshot": 30,
-        "fecha_inicio": "2026-11-01",
-        "fecha_vencimiento": "2026-11-30 23:59:59",
-        "valor_pagado": "80000.00",
-        "metodo_pago": "efectivo"
-    }
-}
-```
-
-Los valores son ilustrativos.
-
-### Respuestas de error
-
-| Código HTTP | Situación |
-|---|---|
-| `401 Unauthorized` | El usuario no está autenticado. |
-| `403 Forbidden` | La cuenta del usuario está desactivada o no tiene autorización para realizar la operación. |
-| `404 Not Found` | La membresía adquirida solicitada no existe. |
-| `422 Unprocessable Entity` | Los datos enviados incumplen las reglas de validación, no se detectan cambios reales o el cliente o tipo de membresía seleccionado no existe o se encuentra inactivo. |
-
-## 5. Reglas de validación y seguridad
+## 5. Reglas de validación y negocio
 
 ### Autorización por roles
 
-El registro de membresías adquiridas está permitido a los usuarios con rol `dueno` y `empleado`.
+La consulta de membresías de un cliente y el registro de adquisiciones están permitidos a los usuarios con rol `dueno` y `empleado`.
 
 La actualización de membresías adquiridas está permitida exclusivamente al usuario con rol `dueno`.
 
-La autorización se comprueba mediante los respectivos Form Requests:
-
-- `RegistrarMembresiaAdquiridaRequest`.
-- `ActualizarMembresiaAdquiridaRequest`.
+La autorización se comprueba mediante los respectivos Form Requests y, para la actualización, también mediante el middleware `rol.administrativo:dueno`.
 
 ### Cliente
 
@@ -455,7 +514,7 @@ Los tipos desactivados no están disponibles para nuevas adquisiciones.
 
 Durante la actualización, si se envía un nuevo `id_tipo_membresia`, el sistema comprueba que el tipo seleccionado exista y se encuentre activo.
 
-Cuando se modifica el tipo de membresía, se actualizan los snapshots del nombre y la duración para conservar la información correspondiente a la nueva adquisición.
+Cuando se modifica el tipo de membresía, se actualizan los snapshots del nombre y la duración para conservar la información correspondiente al nuevo tipo seleccionado.
 
 La comprobación de los registros relacionados se realiza nuevamente dentro de la transacción, evitando depender únicamente de la validación inicial del Form Request.
 
@@ -465,7 +524,7 @@ Durante el registro, la fecha de inicio es obligatoria y debe cumplir el formato
 
 No se permiten fechas posteriores al día actual.
 
-Durante la actualización, la fecha de inicio es opcional. Cuando se envía, debe cumplir las reglas de validación establecidas para este campo.
+Durante la actualización, la fecha de inicio es opcional. Cuando se envía, debe cumplir las mismas reglas de formato y no puede ser posterior a la fecha actual.
 
 Si cambia la fecha de inicio, el backend recalcula la fecha de vencimiento utilizando la duración almacenada en el snapshot del tipo de membresía actual, salvo que también se haya seleccionado un nuevo tipo de membresía.
 
@@ -502,11 +561,9 @@ No se permiten valores diferentes a los definidos.
 
 Toda solicitud de actualización debe incluir el campo `motivo`.
 
-Este campo debe contener texto y no puede superar los 255 caracteres.
+Este campo debe contener texto, no puede estar compuesto únicamente por espacios y no puede superar los 255 caracteres.
 
 El motivo permite identificar la razón por la cual se realizó la modificación y se almacena en el registro general de auditoría.
-
-No se permite realizar una actualización sin motivo.
 
 ### Validación de cambios reales
 
@@ -571,24 +628,6 @@ Si ocurre una excepción durante el proceso, la operación se revierte para evit
 
 La actualización también utiliza `lockForUpdate()` sobre la membresía adquirida para proteger el registro mientras se ejecuta la operación.
 
-### Integridad referencial
-
-La tabla `membresia_adquirida` establece relaciones mediante claves foráneas con:
-
-- `cliente`
-- `tipo_membresia`
-- `usuario_administrativo`
-
-Las restricciones `RESTRICT ON DELETE` y `RESTRICT ON UPDATE` protegen la integridad de los registros históricos, impidiendo eliminar o modificar las claves referenciadas mientras existan adquisiciones asociadas.
-
-Además, la tabla incluye restricciones `CHECK` para garantizar que:
-
-- La duración almacenada en el snapshot sea mayor que cero.
-- El valor pagado sea mayor que cero.
-- La fecha de vencimiento corresponda al cálculo realizado a partir de la fecha de inicio y la duración almacenada.
-
-Las tablas de auditoría también establecen las relaciones necesarias para conservar la asociación entre la modificación, la membresía adquirida y sus detalles.
-
 ### Control de concurrencia
 
 El registro de una membresía adquirida y la desactivación de un tipo de membresía pueden ejecutarse desde procesos independientes.
@@ -604,19 +643,15 @@ Los escenarios posibles son:
 
 En ambos casos se conserva la integridad de la información y no se permite registrar una nueva adquisición utilizando un tipo que ya se encuentra desactivado.
 
-### Protección de rutas
+### Integridad referencial
 
-Las operaciones están protegidas mediante autenticación con Sanctum y verificación del estado de la cuenta administrativa.
+La tabla `membresia_adquirida` establece relaciones mediante claves foráneas con el cliente, el tipo de membresía y el usuario administrativo que realizó el registro.
 
-La autorización por rol se aplica en el backend mediante los Form Requests correspondientes.
-
-El registro está permitido para usuarios `dueno` y `empleado`, mientras que la actualización está restringida al rol `dueno`.
-
-El frontend no constituye el mecanismo de seguridad: las restricciones se aplican en el servidor.
+Las restricciones de la base de datos protegen la integridad de las adquisiciones y de los registros de auditoría asociados.
 
 ## 6. Rutas API
 
-Las rutas relacionadas con el registro y la actualización de membresías adquiridas se encuentran en:
+Las rutas relacionadas con el módulo se encuentran en:
 
 `routes/api.php`
 
@@ -624,57 +659,75 @@ Actualmente se encuentran implementadas:
 
 | Método | Endpoint | Nombre | Operación |
 |---|---|---|---|
+| GET | `/api/clientes/{cliente}/membresias` | `cliente.membresias.index` | Consultar la membresía vigente y el historial de un cliente. |
 | POST | `/api/membresias-adquiridas` | `membresias-adquiridas.store` | Registrar una membresía adquirida. |
 | PATCH | `/api/membresias-adquiridas/{membresiaAdquirida}` | `membresias-adquiridas.update` | Actualizar una membresía adquirida. |
 
-Ambas rutas están protegidas mediante `auth:sanctum` y `usuario.activo`.
+Todas las rutas están protegidas mediante `auth:sanctum` y `usuario.activo`.
 
-La autorización por rol se realiza mediante los respectivos Form Requests:
+La autorización por rol se realiza de la siguiente manera:
 
-- `RegistrarMembresiaAdquiridaRequest`: permite el acceso a usuarios con rol `dueno` o `empleado`.
-- `ActualizarMembresiaAdquiridaRequest`: permite el acceso exclusivamente a usuarios con rol `dueno`.
+- Consulta de membresías del cliente: usuarios con rol `dueno` o `empleado`.
+- Registro de membresías adquiridas: usuarios con rol `dueno` o `empleado`.
+- Actualización de membresías adquiridas: exclusivamente usuarios con rol `dueno`.
 
 ## 7. Pruebas automatizadas
+
+Las pruebas del módulo se implementan mediante PHPUnit y verifican los escenarios de consulta, registro, actualización y concurrencia.
+
+### Pruebas de consulta de membresías de un cliente
+
+Archivo: `tests/Feature/MembresiaAdquirida/ConsultarMembresiasClienteTest.php`
+
+Se implementaron 15 pruebas para verificar el comportamiento de la consulta.
+
+**Escenarios comprobados:**
+
+1. Un dueño puede consultar las membresías de un cliente.
+2. Un empleado puede consultar las membresías de un cliente.
+3. Un usuario no autenticado no puede consultar membresías.
+4. Un usuario inactivo no puede consultar membresías.
+5. No se pueden consultar las membresías de un cliente inexistente.
+6. Se pueden consultar las membresías de un cliente inactivo.
+7. Un cliente sin membresías adquiridas recibe un historial vacío.
+8. La membresía vigente se muestra separada del historial.
+9. Se calcula correctamente el estado de las membresías.
+10. Se conserva la información del usuario que registró la adquisición.
+11. Si la membresía más reciente está vencida, se conserva dentro del historial.
+12. El historial se ordena desde la adquisición más reciente.
+13. El historial se pagina de cinco en cinco registros.
+14. No se puede consultar una página menor que uno.
+15. No se puede consultar una página que no sea entera.
 
 ### Pruebas de registro de membresías adquiridas
 
 Archivo: `tests/Feature/MembresiaAdquirida/RegistrarMembresiaAdquiridaTest.php`
 
-Se implementaron 25 pruebas mediante PHPUnit para verificar el comportamiento del registro.
+Se implementaron 26 pruebas para verificar el comportamiento del registro.
 
 **Escenarios comprobados:**
 
-1. Un dueño puede registrar una membresía adquirida.
-2. Un empleado puede registrar una membresía adquirida.
-3. Un usuario no autenticado no puede registrar una membresía adquirida.
-4. Un usuario inactivo no puede registrar una membresía adquirida.
-5. No se puede registrar una membresía para un cliente inactivo.
-6. No se puede registrar una membresía con un tipo de membresía inactivo.
-7. No se puede registrar una membresía con un cliente inexistente.
-8. No se puede registrar una membresía con un tipo de membresía inexistente.
-9. No se permite registrar una membresía con fecha de inicio futura.
-10. No se permite registrar una membresía con formato de fecha de inicio inválido.
-11. No se permite registrar una membresía sin fecha de inicio.
-12. No se permite registrar una membresía con valor pagado igual a cero.
-13. No se permite registrar una membresía con valor pagado negativo.
-14. No se permite registrar una membresía con valor pagado no numérico.
-15. No se permite registrar una membresía sin valor pagado.
-16. No se permite registrar una membresía con método de pago no permitido.
-17. No se permite registrar una membresía sin método de pago.
-18. Se comprueba la obligatoriedad de todos los datos del registro.
-19. Los snapshots se conservan cuando se modifica el tipo de membresía.
-20. Se permite registrar membresías con los métodos de pago `bancolombia` y `otro`.
-21. Una membresía de un día vence el mismo día a las 23:59:59.
-22. Se registra correctamente un valor pagado con decimales.
-23. Se calcula correctamente el vencimiento al cambiar de mes.
-24. Se calcula correctamente el vencimiento al cambiar de año.
-25. Una membresía adquirida se conserva al desactivar su tipo de membresía.
+- Registro por parte de dueños y empleados.
+- Rechazo de solicitudes de usuarios no autenticados e inactivos.
+- Rechazo de clientes inexistentes o inactivos.
+- Rechazo de tipos de membresía inexistentes o inactivos.
+- Validación de la fecha de inicio y rechazo de fechas futuras.
+- Validación del valor pagado y rechazo de valores iguales o inferiores a cero.
+- Validación del método de pago y rechazo de opciones no permitidas.
+- Validación de los campos obligatorios.
+- Conservación de los snapshots cuando se modifica el tipo de membresía original.
+- Registro con los métodos de pago `bancolombia` y `otro`.
+- Cálculo correcto del vencimiento para membresías de un día.
+- Registro de valores pagados con decimales.
+- Cálculo del vencimiento al cambiar de mes y de año.
+- Conservación de adquisiciones anteriores cuando se desactiva el tipo de membresía.
+- Registro de una nueva membresía sin modificar una membresía vigente anterior.
 
 ### Pruebas de concurrencia
 
 Archivo: `tests/Feature/MembresiaAdquirida/ConcurrenciaMembresiaAdquiridaTest.php`
 
-Se implementó una prueba de concurrencia para verificar el comportamiento del registro de membresías adquiridas frente a la desactivación simultánea del tipo de membresía asociado.
+Se implementó una prueba para verificar el comportamiento del registro de membresías adquiridas frente a la desactivación simultánea del tipo de membresía asociado.
 
 **Escenario comprobado:**
 
@@ -688,7 +741,7 @@ El escenario utiliza procesos independientes y una base de datos MySQL para comp
 
 Archivo: `tests/Feature/MembresiaAdquirida/ActualizarMembresiaAdquiridaTest.php`
 
-Se implementaron 19 pruebas mediante PHPUnit para verificar el comportamiento de la actualización de membresías adquiridas.
+Se implementaron 19 pruebas para verificar el comportamiento de la actualización.
 
 **Escenarios comprobados:**
 
@@ -724,24 +777,12 @@ Se implementaron 19 pruebas mediante PHPUnit para verificar el comportamiento de
 - Registro de auditoría con los campos modificados, sus valores anteriores y nuevos, el motivo y el usuario responsable.
 - Reversión de los cambios de la membresía y de la auditoría cuando ocurre una excepción durante la operación.
 
-### Resultado de las pruebas
+### Ejecución de las pruebas
 
-Última ejecución individual registrada para el registro:
-
-```text
-Tests: 25 passed (110 assertions)
-```
-
-Última ejecución individual registrada para la actualización:
-
-```text
-Tests: 19 passed (113 assertions)
-```
-
-La prueba de concurrencia se ejecuta mediante:
+Las pruebas de consulta se ejecutan mediante:
 
 ```bash
-herd php artisan test --filter=ConcurrenciaMembresiaAdquiridaTest
+herd php artisan test --filter=ConsultarMembresiasClienteTest
 ```
 
 Las pruebas de registro se ejecutan mediante:
@@ -750,28 +791,43 @@ Las pruebas de registro se ejecutan mediante:
 herd php artisan test --filter=RegistrarMembresiaAdquiridaTest
 ```
 
+La prueba de concurrencia se ejecuta mediante:
+
+```bash
+herd php artisan test --filter=ConcurrenciaMembresiaAdquiridaTest
+```
+
 Las pruebas de actualización se ejecutan mediante:
 
 ```bash
 herd php artisan test --filter=ActualizarMembresiaAdquiridaTest
 ```
 
-La suite completa del proyecto se ejecuta mediante:
+Para ejecutar todas las pruebas del módulo:
 
 ```bash
-herd php artisan test
+herd php artisan test tests/Feature/MembresiaAdquirida
+```
+
+### Resultado de la última ejecución del módulo
+
+```text
+Tests: 61 passed (301 assertions)
+Duration: 26.51s
 ```
 
 ## 8. Estado del módulo
 
-El módulo de gestión de membresías adquiridas cuenta con el registro (RF14) y la actualización (RF15), implementados y validados mediante pruebas automatizadas.
+El módulo de gestión de membresías adquiridas cuenta con la consulta de membresías de un cliente (RF10), el registro de adquisiciones (RF14) y la actualización de adquisiciones (RF15), implementados y cubiertos mediante pruebas automatizadas.
 
-La funcionalidad permite registrar adquisiciones para clientes activos, asociarlas con tipos de membresía disponibles y almacenar la información correspondiente al pago y al período de vigencia.
+La consulta permite identificar la membresía vigente y revisar el historial de adquisiciones del cliente.
 
-También permite actualizar los datos de una adquisición, recalcular su fecha de vencimiento cuando corresponde y conservar los snapshots del tipo de membresía asociado.
+El registro permite asociar una adquisición con un cliente activo y un tipo de membresía disponible, almacenando la información correspondiente al pago y al período de vigencia.
+
+La actualización permite modificar los datos de una adquisición, recalcular su fecha de vencimiento cuando corresponde y conservar los snapshots del tipo de membresía asociado.
 
 Las modificaciones realizadas quedan registradas mediante un sistema de auditoría que conserva el usuario administrativo responsable, el motivo y los valores anteriores y nuevos de cada campo modificado.
 
-El cálculo de la fecha de vencimiento se realiza automáticamente en el backend, mientras que los snapshots permiten conservar la información histórica del tipo de membresía correspondiente a cada adquisición.
+El cálculo de la fecha de vencimiento se realiza automáticamente en el backend. Los snapshots permiten conservar la información histórica del tipo de membresía correspondiente a cada adquisición.
 
-También se implementaron restricciones de integridad referencial, transacciones y control de concurrencia para proteger los registros existentes y mantener la consistencia de la información.
+También se implementaron transacciones y control de concurrencia para proteger los registros y mantener la consistencia de la información.

@@ -14,19 +14,18 @@ Los clientes del gimnasio no tienen cuentas de acceso a la aplicación.
 ### Funcionalidades implementadas
 
 - Inicio de sesión mediante usuario y contraseña.
-- Validación de credenciales.
-- Rechazo de usuarios inexistentes o desactivados.
-- Bloqueo temporal después de intentos fallidos.
-- Limitación de solicitudes de autenticación.
-- Autenticación mediante sesiones y cookies.
+- Validación de los datos enviados durante el inicio de sesión.
+- Rechazo de credenciales incorrectas, usuarios inexistentes y cuentas desactivadas.
+- Bloqueo temporal después de intentos fallidos consecutivos.
+- Limitación de solicitudes de autenticación por dirección IP y por combinación de usuario e IP.
+- Autenticación SPA mediante sesiones y cookies.
 - Cierre de sesión e invalidación de la sesión autenticada.
 - Regeneración del token CSRF después del cierre de sesión.
-- Redirección al inicio de sesión después de cerrar sesión.
-- Expiración automática por inactividad.
-- Cambio de contraseña del usuario autenticado.
+- Expiración automática de sesiones por inactividad.
+- Cambio de contraseña del usuario administrativo autenticado.
 - Validación de la contraseña actual y de la política de seguridad de la nueva contraseña.
-- Invalidación de las sesiones anteriores después de cambiar la contraseña.
-- Protección de rutas mediante autenticación.
+- Invalidación de las demás sesiones autenticadas después de cambiar la contraseña.
+- Protección de rutas mediante autenticación y verificación del estado de la cuenta.
 
 ## 2. Tecnologías utilizadas
 
@@ -54,39 +53,58 @@ Características principales:
 - Utiliza la tabla `usuario_administrativo`.
 - Define `id_usuario` como clave primaria.
 - Oculta la contraseña en las serializaciones.
-- Utiliza el cast `hashed` para almacenar contraseñas mediante hash.
+- Utiliza el cast `hashed` para almacenar las contraseñas mediante hashing.
 - Convierte los atributos correspondientes a sus tipos de datos.
 
 ### UsuarioAdministrativoLoginRequest
 
 Archivo: `app/Http/Requests/Auth/UsuarioAdministrativoLoginRequest.php`
 
-Personaliza la validación de las solicitudes de inicio de sesión.
+Personaliza la validación de los datos enviados durante el inicio de sesión.
 
 Validaciones principales:
 
-- Usuario obligatorio, de tipo texto, entre 5 y 100 caracteres.
-- Contraseña obligatoria, de tipo texto, entre 8 y 255 caracteres.
+| Campo | Reglas |
+|---|---|
+| `usuario` | Obligatorio, texto, mínimo 5 y máximo 100 caracteres. |
+| `password` | Obligatorio, texto, mínimo 8 y máximo 255 caracteres. |
+| `remember` | Opcional. |
 
-También proporciona mensajes de validación en español.
+También proporciona mensajes personalizados en español para los errores de validación de los campos.
+
+Los errores de autenticación por credenciales incorrectas se gestionan mediante el archivo `lang/es/auth.php`, utilizado por Laravel Fortify. Tanto cuando el usuario no existe como cuando la contraseña es incorrecta, se devuelve el mismo mensaje para evitar revelar información sobre las cuentas registradas.
+
+### Traducciones de autenticación
+
+Archivo: `lang/es/auth.php`
+
+Define los mensajes utilizados por Laravel durante el proceso de autenticación:
+
+- `failed`: mensaje mostrado cuando las credenciales no son correctas.
+- `password`: mensaje relacionado con una contraseña incorrecta.
+- `throttle`: mensaje mostrado cuando se supera el límite de solicitudes de autenticación.
+
+El mensaje `failed` permite mantener una respuesta uniforme ante credenciales incorrectas, independientemente de si el usuario existe o no.
 
 ### AutenticarUsuarioAdministrativo
 
 Archivo: `app/Actions/Auth/AutenticarUsuarioAdministrativo.php`
 
-Centraliza el proceso de autenticación.
+Centraliza la lógica de autenticación de los usuarios administrativos.
 
 Responsabilidades:
 
-1. Buscar el usuario administrativo.
-2. Comprobar que exista y esté activo.
+1. Buscar el usuario administrativo mediante el nombre de usuario recibido.
+2. Comprobar que el usuario exista y esté activo.
 3. Verificar si tiene un bloqueo temporal vigente.
 4. Reiniciar el contador cuando un bloqueo haya expirado.
-5. Comprobar la contraseña mediante su hash.
-6. Registrar los intentos fallidos.
+5. Comprobar la contraseña recibida contra el hash almacenado.
+6. Registrar los intentos fallidos cuando la contraseña es incorrecta.
 7. Reiniciar el contador después de una autenticación exitosa.
 
-Utiliza transacciones de base de datos y `lockForUpdate()` para coordinar las actualizaciones del contador de intentos y reducir problemas de concurrencia.
+La acción utiliza transacciones de base de datos y `lockForUpdate()` para coordinar las actualizaciones del contador de intentos y reducir problemas de concurrencia.
+
+Los usuarios inexistentes, desactivados o bloqueados no pueden completar la autenticación.
 
 ### GestionarIntentosFallidos
 
@@ -99,7 +117,7 @@ Políticas implementadas:
 - Cinco intentos fallidos consecutivos.
 - Bloqueo temporal de 15 minutos.
 - Reinicio del contador después de una autenticación exitosa.
-- Permite nuevos intentos cuando el bloqueo ha expirado.
+- Posibilidad de realizar nuevos intentos cuando el bloqueo ha expirado.
 
 ### FortifyServiceProvider
 
@@ -109,9 +127,14 @@ Configura el comportamiento de Laravel Fortify.
 
 Responsabilidades:
 
-- Registrar la implementación personalizada de `LoginRequest`.
-- Configurar el limitador de solicitudes de autenticación.
-- Delegar la autenticación a `AutenticarUsuarioAdministrativo`.
+- Registrar `UsuarioAdministrativoLoginRequest` como implementación personalizada de `LoginRequest`.
+- Configurar los límites de solicitudes de autenticación.
+- Delegar el proceso de autenticación a `AutenticarUsuarioAdministrativo`.
+
+Se aplican dos límites independientes:
+
+- 15 solicitudes por minuto desde una misma dirección IP.
+- 5 solicitudes por minuto por combinación de usuario e IP.
 
 ### Cierre de sesión mediante Laravel Fortify
 
@@ -120,7 +143,7 @@ Archivos de referencia:
 - `vendor/laravel/fortify/src/Http/Controllers/AuthenticatedSessionController.php`
 - `vendor/laravel/fortify/src/Http/Responses/LogoutResponse.php`
 
-GymFlow utiliza el mecanismo de cierre de sesión proporcionado por Laravel Fortify, evitando implementar un controlador personalizado para esta operación.
+GymFlow utiliza el mecanismo de cierre de sesión proporcionado por Laravel Fortify, sin implementar un controlador personalizado para esta operación.
 
 La ruta `POST /logout` utiliza el middleware `auth:web`, por lo que requiere una sesión autenticada.
 
@@ -143,11 +166,13 @@ Valida los datos enviados para cambiar la contraseña del usuario autenticado.
 
 Campos validados:
 
-- `contrasena_actual`: obligatoria y de tipo texto.
-- `contrasena_nueva`: obligatoria, de tipo texto y sujeta a la política de seguridad.
-- `contrasena_nueva_confirmacion`: obligatoria y debe coincidir con la nueva contraseña.
+| Campo | Reglas |
+|---|---|
+| `contrasena_actual` | Obligatoria, de tipo texto y máximo 255 caracteres. |
+| `contrasena_nueva` | Obligatoria, de tipo texto, máximo 255 caracteres y sujeta a la política de seguridad. Debe ser diferente de la contraseña actual. |
+| `contrasena_nueva_confirmacion` | Obligatoria, de tipo texto y debe coincidir con la nueva contraseña. |
 
-También se comprueba que la nueva contraseña sea diferente de la actual. Esta última validación es una decisión adicional de diseño para evitar reutilizar inmediatamente la misma contraseña.
+También proporciona mensajes personalizados en español para los errores de validación.
 
 ### PoliticaContrasena
 
@@ -157,7 +182,7 @@ Implementa las condiciones de seguridad definidas para las nuevas contraseñas:
 
 - Mínimo 8 caracteres.
 - Al menos un número.
-- Al menos un carácter especial.
+- Al menos un carácter especial distinto de un espacio en blanco.
 
 La política se aplica a la nueva contraseña. La contraseña actual se verifica contra el hash almacenado y no se somete nuevamente a estas reglas.
 
@@ -171,10 +196,12 @@ Responsabilidades:
 
 1. Verificar que la contraseña actual coincida con la almacenada mediante el contrato `Hasher`.
 2. Asignar la nueva contraseña al modelo.
-3. Persistir el cambio mediante Eloquent. El cast `hashed` del modelo se encarga del hashing.
-4. Ejecutar `logoutOtherDevices()` para invalidar las demás sesiones autenticadas.
+3. Persistir el cambio mediante Eloquent. El cast `hashed` del modelo se encarga de aplicar el hashing.
+4. Ejecutar `logoutOtherDevices()` para invalidar las demás sesiones autenticadas cuando vuelvan a realizar solicitudes.
 
-La acción recibe la contraseña nueva en `logoutOtherDevices()` porque, después de guardar el cambio, esa es la contraseña que coincide con el hash actualmente almacenado.
+La acción utiliza una transacción de base de datos para agrupar la actualización de la contraseña y la operación de invalidación de sesiones.
+
+El método `logoutOtherDevices()` recibe la contraseña nueva porque, después de guardar el cambio, esta es la que coincide con el hash actualmente almacenado.
 
 ### CambiarContrasenaController
 
@@ -190,6 +217,8 @@ Responsabilidades:
 4. Invalidar la sesión actual y regenerar el token CSRF cuando la solicitud dispone de una sesión.
 5. Devolver una respuesta JSON indicando que la contraseña se actualizó correctamente.
 
+La operación devuelve HTTP `200 OK` cuando el cambio se realiza correctamente.
+
 ### VerificarExpiracionSesion
 
 Archivo: `app/Http/Middleware/VerificarExpiracionSesion.php`
@@ -200,9 +229,11 @@ Funcionamiento:
 
 1. Comprueba si existe un usuario autenticado mediante el guard `web` y si la solicitud dispone de una sesión.
 2. Recupera el valor `ultima_actividad` de la sesión.
-3. Comprueba si han transcurrido 30 minutos o más.
-4. Si la sesión expiró, cierra la autenticación, invalida la sesión y regenera el token CSRF.
-5. Si continúa vigente, actualiza `ultima_actividad`.
+3. Obtiene el tiempo máximo de inactividad permitido a partir de `config('session.lifetime')`.
+4. Comprueba si han transcurrido 30 minutos o más desde la última actividad registrada.
+5. Si la sesión expiró, cierra la autenticación, invalida la sesión y regenera el token CSRF.
+6. Rechaza la solicitud con HTTP `401 Unauthorized`.
+7. Si la sesión continúa vigente, actualiza `ultima_actividad`.
 
 La comprobación de disponibilidad de sesión evita intentar acceder al almacén de sesiones en solicitudes que no lo tienen asociado.
 
@@ -212,7 +243,7 @@ Middleware nativo de Laravel, habilitado mediante `authenticateSessions()` en `b
 
 Verifica que el hash de contraseña asociado a una sesión autenticada coincida con el hash actual del usuario. Si detecta una diferencia, invalida la autenticación de esa sesión.
 
-GymFlow utiliza este mecanismo junto con `logoutOtherDevices()` para que las sesiones anteriores detecten el cambio de contraseña cuando realicen una nueva solicitud.
+GymFlow utiliza este mecanismo junto con `logoutOtherDevices()` para que las sesiones anteriores detecten el cambio de contraseña cuando vuelvan a realizar solicitudes.
 
 ## 4. Flujo de autenticación
 
@@ -225,9 +256,13 @@ El proceso sigue este orden:
 1. Vue solicita `GET /sanctum/csrf-cookie`.
 2. Laravel genera las cookies necesarias para la sesión y la protección CSRF.
 3. Vue envía `POST /login` con el usuario y la contraseña.
-4. Fortify delega la autenticación a `AutenticarUsuarioAdministrativo`.
-5. Si las credenciales son correctas, Laravel establece la sesión autenticada.
-6. Vue puede consultar `GET /api/user` para recuperar los datos del usuario autenticado.
+4. Laravel Fortify recibe la solicitud y utiliza `UsuarioAdministrativoLoginRequest` para validar los datos.
+5. Fortify delega la autenticación a `AutenticarUsuarioAdministrativo`.
+6. La acción comprueba la existencia, el estado, el bloqueo temporal y la contraseña del usuario.
+7. Si las credenciales son correctas, Laravel establece la sesión autenticada.
+8. Vue puede consultar `GET /api/user` para recuperar los datos del usuario autenticado.
+
+Cuando las credenciales no son correctas, Fortify devuelve el error de autenticación definido en `lang/es/auth.php`.
 
 ### Rutas de autenticación
 
@@ -242,11 +277,11 @@ Las rutas utilizadas en el proceso de autenticación se identifican mediante los
 | PUT | `/api/usuario/contrasena` | `usuario.contrasena.update` | Cambio de contraseña. |
 | GET | `/panel` | `panel.index` | Acceso al panel administrativo de prueba. |
 
+Las rutas de inicio y cierre de sesión son proporcionadas por Laravel Fortify. La obtención de la cookie CSRF corresponde a Laravel Sanctum.
+
 Las rutas API `user.show` y `usuario.contrasena.update` están protegidas mediante `auth:sanctum` y `usuario.activo`.
 
 La ruta `panel.index` utiliza el middleware `auth:web`.
-
-Las rutas de inicio y cierre de sesión son proporcionadas por Laravel Fortify. La obtención de la cookie CSRF corresponde a Laravel Sanctum.
 
 ### Protección de rutas
 
@@ -255,6 +290,8 @@ Las rutas que requieren autenticación utilizan los mecanismos de Laravel corres
 Para las rutas API se utiliza:
 
 `auth:sanctum`
+
+Además, las rutas API del grupo administrativo utilizan el middleware `usuario.activo`, que impide el acceso cuando la cuenta ha sido desactivada.
 
 La ruta `GET /api/user` permite consultar los datos del usuario autenticado.
 
@@ -274,7 +311,7 @@ Después del cierre de sesión, las solicitudes a rutas protegidas deben ser rec
 
 ### Cambio de contraseña
 
-La ruta `PUT /api/usuario/contrasena` está protegida mediante `auth:sanctum` y permite al usuario administrativo autenticado cambiar su propia contraseña.
+La ruta `PUT /api/usuario/contrasena` está protegida mediante `auth:sanctum` y `usuario.activo`. Permite al usuario administrativo autenticado cambiar su propia contraseña, independientemente de si tiene el rol `dueno` o `empleado`.
 
 El proceso sigue este orden:
 
@@ -285,13 +322,13 @@ El proceso sigue este orden:
 5. `CambiarContrasenaUsuarioAdministrativo` verifica la contraseña actual.
 6. La acción actualiza la contraseña mediante Eloquent; el cast `hashed` almacena el hash.
 7. Se ejecuta `logoutOtherDevices()` para provocar la invalidación de las demás sesiones cuando vuelvan a realizar solicitudes.
-8. El controlador cierra la sesión actual, invalida sus datos y regenera el token CSRF.
+8. El controlador cierra la sesión actual, invalida sus datos y regenera el token CSRF cuando existe una sesión disponible.
 9. El backend devuelve HTTP `200 OK` con un mensaje de confirmación.
 10. El frontend debe redirigir al usuario a `/login` para que se autentique nuevamente.
 
 Si la contraseña actual es incorrecta, la nueva contraseña incumple la política o la confirmación no coincide, la solicitud se rechaza y la contraseña almacenada permanece sin cambios.
 
-La invalidación de todas las sesiones y la exigencia de una nueva autenticación constituyen una decisión adicional de seguridad adoptada para GymFlow; no se presentan como una condición explícita del requerimiento funcional original.
+La invalidación de las sesiones y la exigencia de una nueva autenticación después del cambio de contraseña constituyen una decisión adicional de seguridad adoptada para GymFlow; no se presentan como una condición explícita del requerimiento funcional original.
 
 ## 5. Reglas de seguridad
 
@@ -303,6 +340,7 @@ La invalidación de todas las sesiones y la exigencia de una nueva autenticació
 | Duración del bloqueo | 15 minutos |
 | Reinicio del contador | Después de una autenticación exitosa |
 | Usuario desactivado | No puede autenticarse |
+| Usuario bloqueado | No puede autenticarse mientras el bloqueo esté vigente |
 
 ### Limitación de solicitudes
 
@@ -313,7 +351,7 @@ Se implementaron dos límites complementarios:
 | Por dirección IP | 15 solicitudes por minuto |
 | Por usuario e IP | 5 solicitudes por minuto |
 
-Ambos límites se aplican al proceso de autenticación.
+Ambos límites se aplican al proceso de autenticación y son independientes del bloqueo temporal por intentos fallidos.
 
 ### Política de contraseñas
 
@@ -323,7 +361,10 @@ La política se aplica a las nuevas contraseñas:
 |---|---|
 | Longitud mínima | 8 caracteres |
 | Número | Al menos uno |
-| Carácter especial | Al menos uno |
+| Carácter especial | Al menos uno, distinto de un espacio en blanco |
+| Longitud máxima | 255 caracteres |
+| Diferencia respecto a la actual | La nueva contraseña debe ser diferente |
+| Confirmación | Debe coincidir con la nueva contraseña |
 | Almacenamiento | Mediante hashing; nunca en texto plano |
 
 No se exige una combinación específica de letras mayúsculas y minúsculas.
@@ -334,14 +375,15 @@ Las solicitudes del frontend utilizan cookies y el encabezado `X-XSRF-TOKEN`.
 
 Axios se configura para enviar credenciales y gestionar automáticamente el token CSRF.
 
-Después del cierre de sesión y del cambio de contraseña, Laravel regenera el token CSRF para proteger las siguientes solicitudes.
+Después del cierre de sesión y del cambio de contraseña, Laravel regenera el token CSRF cuando invalida la sesión actual.
 
 ### Expiración de sesiones
 
-- Duración máxima de inactividad: 30 minutos.
-- Cada solicitud autenticada válida actualiza `ultima_actividad`.
+- Duración máxima de inactividad: 30 minutos, de acuerdo con la configuración `SESSION_LIFETIME=30`.
+- Cada solicitud procesada con una sesión autenticada válida actualiza `ultima_actividad`.
 - La expiración se comprueba en los grupos de middleware `web` y `api`.
-- Al expirar, Laravel invalida la sesión y rechaza el acceso con HTTP 401.
+- Al alcanzar el tiempo máximo de inactividad, Laravel cierra la autenticación, invalida la sesión y regenera el token CSRF.
+- La solicitud que detecta la expiración se rechaza con HTTP `401 Unauthorized`.
 
 ### Cierre e invalidación de sesiones
 
@@ -355,12 +397,12 @@ Después del cierre de sesión y del cambio de contraseña, Laravel regenera el 
 
 Después de cambiar la contraseña:
 
-- Se revocan las demás sesiones mediante `logoutOtherDevices()`.
+- Se utiliza `logoutOtherDevices()` para invalidar las demás sesiones autenticadas.
 - `AuthenticateSession` detecta el hash desactualizado cuando una sesión anterior realiza una nueva solicitud.
 - La sesión actual se cierra e invalida desde el controlador.
 - El usuario debe autenticarse nuevamente con la nueva contraseña.
 
-La revocación de otras sesiones no implica necesariamente la eliminación inmediata de sus registros del almacén de sesiones; el middleware detecta la discrepancia cuando esas sesiones vuelven a realizar solicitudes.
+La invalidación de otras sesiones no implica necesariamente la eliminación inmediata de sus registros del almacén de sesiones. El middleware detecta la discrepancia cuando esas sesiones vuelven a realizar solicitudes.
 
 ## 6. Configuración de la integración
 
@@ -435,7 +477,9 @@ El frontend utiliza Vue Router para gestionar la navegación entre las vistas de
 
 La instancia del enrutador se registra en `main.ts` y las rutas se definen en `src/router/index.ts`.
 
-Después de cerrar sesión correctamente, el frontend utiliza `router.push('/login')` para navegar hacia la vista de inicio de sesión sin recargar toda la aplicación. Después de cambiar la contraseña, debe realizar la misma navegación porque la sesión actual se cierra.
+Después de cerrar sesión correctamente, el frontend utiliza `router.push('/login')` para navegar hacia la vista de inicio de sesión sin recargar toda la aplicación.
+
+Después de cambiar la contraseña, debe realizar la misma navegación porque la sesión actual se cierra y el usuario debe autenticarse nuevamente.
 
 ## 7. Pruebas automatizadas
 
@@ -445,17 +489,19 @@ Se implementaron pruebas de autenticación y sesiones mediante PHPUnit.
 
 Archivo: `tests/Feature/Auth/UsuarioAdministrativoLoginTest.php`
 
-Se comprueban, entre otros escenarios:
+Se comprueban los siguientes escenarios:
 
 - Rechazo de credenciales vacías.
 - Validación de longitud del usuario y contraseña.
-- Autenticación exitosa.
-- Incremento de intentos fallidos.
-- Bloqueo después de cinco intentos.
-- Rechazo de usuarios bloqueados.
+- Autenticación exitosa con credenciales correctas.
+- Incremento de intentos fallidos cuando la contraseña es incorrecta.
+- Bloqueo después de cinco intentos fallidos.
+- Rechazo de usuarios bloqueados, incluso cuando utilizan la contraseña correcta.
 - Reintento después de expirar el bloqueo.
 - Rechazo de usuarios desactivados e inexistentes.
-- Limitación de solicitudes por IP y por usuario e IP.
+- Uso del mismo mensaje de error para credenciales incorrectas y usuarios inexistentes.
+- Limitación de solicitudes por IP.
+- Limitación de solicitudes por usuario e IP.
 - Duración exacta del bloqueo.
 
 ### Pruebas de cierre de sesión
@@ -491,15 +537,16 @@ Archivo: `tests/Feature/Auth/CambiarContrasenaTest.php`
 Se comprueban los siguientes escenarios:
 
 1. Un usuario autenticado puede cambiar su contraseña.
-2. No se permite el cambio cuando la contraseña actual es incorrecta.
-3. Se rechazan nuevas contraseñas que incumplen la política de seguridad.
-4. Se rechaza el cambio cuando la confirmación no coincide.
-5. Un usuario no autenticado no puede cambiar su contraseña.
-6. La nueva contraseña se almacena mediante hashing.
-7. La nueva contraseña permite autenticarse y la anterior deja de funcionar.
-8. Una sesión que conserva un hash de contraseña anterior es rechazada por `AuthenticateSession`.
+2. Un usuario con rol `empleado` también puede cambiar su contraseña.
+3. No se permite el cambio cuando la contraseña actual es incorrecta.
+4. Se rechazan nuevas contraseñas que incumplen la política de seguridad.
+5. Se rechaza el cambio cuando la confirmación no coincide.
+6. Un usuario no autenticado no puede cambiar su contraseña.
+7. La nueva contraseña se almacena mediante hashing.
+8. La nueva contraseña permite autenticarse y la anterior deja de funcionar.
+9. Una sesión que conserva un hash de contraseña anterior es rechazada por `AuthenticateSession`.
 
-La octava prueba comprueba el comportamiento del middleware ante un hash desactualizado mediante una sesión simulada; no representa una prueba de integración con dos navegadores independientes.
+La prueba de invalidación de sesiones anteriores comprueba el comportamiento del middleware ante un hash desactualizado mediante una sesión simulada; no representa una prueba de integración con dos navegadores independientes.
 
 ### Pruebas de verificación del estado del usuario
 
@@ -513,10 +560,10 @@ Se comprueban los siguientes escenarios:
 
 ### Resultado de las pruebas
 
-Última ejecución completa del módulo de autenticación:
+Última ejecución completa del módulo de autenticación documentada:
 
 ```text
-Tests: 36 passed (160 assertions)
+Tests: 38 passed (171 assertions)
 ```
 
 Para ejecutar exclusivamente las pruebas del módulo Auth:

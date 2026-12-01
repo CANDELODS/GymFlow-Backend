@@ -178,27 +178,13 @@ Se verificaron escenarios de:
 - Verificación del estado de los usuarios.
 - Autenticación mediante solicitudes API.
 
-### Resultado de las pruebas
-
-Última ejecución de las pruebas del módulo de autenticación:
-
-```text
-Tests: 36 passed (160 assertions)
-```
-
-Para ejecutar exclusivamente las pruebas de autenticación:
+Para ejecutar las pruebas del módulo de autenticación:
 
 ```bash
 herd php artisan test tests/Feature/Auth
 ```
 
-Para ejecutar toda la suite de pruebas del backend:
-
-```bash
-herd php artisan test
-```
-
-También se realizó una prueba manual desde el navegador, comprobando que una solicitud a `/api/user` devuelve HTTP 401 después de superar los 30 minutos de inactividad.
+La implementación también fue comprobada manualmente desde el navegador, verificando que una solicitud a `/api/user` devuelve HTTP 401 después de superar los 30 minutos de inactividad.
 
 ## 8. Referencias internas
 

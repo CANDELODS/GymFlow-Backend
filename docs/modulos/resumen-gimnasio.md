@@ -8,7 +8,7 @@ La consulta proporciona información sobre la cantidad de membresías activas, p
 
 Para los indicadores relacionados con el estado de las membresías, el sistema considera únicamente la última membresía adquirida de cada cliente. Esta regla evita contabilizar varias veces a un mismo cliente y garantiza que su clasificación corresponda a su adquisición más reciente.
 
-La consulta también incluye a los clientes deshabilitados, ya que su estado administrativo no debe excluirlos de los indicadores generales del gimnasio.
+La consulta también incluye a los clientes deshabilitados, ya que su estado administrativo no los excluye de los indicadores generales del gimnasio.
 
 Adicionalmente, el módulo permite consultar los ingresos generados por las membresías y la cantidad de adquisiciones realizadas durante un período personalizado. Estos indicadores utilizan la fecha de inicio de cada membresía adquirida como referencia temporal, de manera que las correcciones realizadas mediante el módulo de actualización de membresías adquiridas (RF15) se reflejen en el período correspondiente.
 
@@ -35,7 +35,6 @@ El acceso al módulo está disponible para usuarios administrativos con rol Due�
 - Validación de las fechas recibidas y del orden cronológico del período.
 - Protección de la consulta mediante autenticación y verificación del estado de la cuenta.
 - Acceso permitido a usuarios administrativos con rol `dueno` o `empleado`.
-- Validación automatizada de los permisos, períodos, indicadores, reglas de negocio e integración con la actualización de membresías adquiridas.
 
 ## 2. Tecnologías utilizadas
 
@@ -79,14 +78,14 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Campos validados:**
 
-- `fecha_inicio`: opcional; cuando se envía, debe cumplir el formato `Y-m-d` y representar una fecha válida.
-- `fecha_fin`: opcional; cuando se envía, debe cumplir el formato `Y-m-d` y representar una fecha válida.
+| Campo | Reglas |
+|---|---|
+| `fecha_inicio` | Opcional; cuando se envía, debe cumplir el formato `Y-m-d` y no puede ser posterior a `fecha_fin`. |
+| `fecha_fin` | Opcional; cuando se envía, debe cumplir el formato `Y-m-d` y no puede ser anterior a `fecha_inicio`. |
 
 El Request permite omitir ambas fechas para utilizar el período predeterminado. Sin embargo, cuando se envía una de ellas, la otra también es obligatoria.
 
-También valida que la fecha inicial no sea posterior a la fecha final.
-
-Los mensajes de validación se presentan en español y utilizan nombres descriptivos para los atributos.
+También proporciona mensajes de validación personalizados en español y nombres descriptivos para los atributos.
 
 ### ConsultarResumenGimnasio
 
@@ -100,22 +99,23 @@ Recibe los filtros de período previamente validados y ejecuta las consultas nec
 
 1. Recibir las fechas del período previamente validadas.
 2. Determinar el período de consulta. Cuando no se proporcionan fechas, utiliza el primer y último día del mes actual.
-3. Consultar la última membresía adquirida de cada cliente para determinar los indicadores de estado.
-4. Calcular la cantidad de membresías activas.
-5. Calcular la cantidad de membresías próximas a vencer.
-6. Calcular la cantidad de membresías vencidas.
-7. Calcular la cantidad de clientes sin membresía vigente, incluyendo aquellos que nunca han adquirido una membresía.
-8. Incluir a los clientes deshabilitados en los indicadores de estado.
-9. Consultar las adquisiciones cuya fecha de inicio pertenece al período solicitado.
-10. Calcular los ingresos mediante la suma de los valores pagados de las adquisiciones correspondientes al período.
-11. Calcular la cantidad de membresías vendidas mediante el conteo de las adquisiciones del período.
-12. Devolver los indicadores calculados junto con las fechas del período consultado.
+3. Obtener las fechas de referencia para clasificar las membresías.
+4. Consultar la última membresía adquirida de cada cliente para determinar los indicadores de estado.
+5. Calcular la cantidad de membresías activas.
+6. Calcular la cantidad de membresías próximas a vencer.
+7. Calcular la cantidad de membresías vencidas.
+8. Calcular la cantidad de clientes sin membresía vigente, incluyendo aquellos que nunca han adquirido una membresía.
+9. Incluir a los clientes deshabilitados en los indicadores de estado.
+10. Consultar las adquisiciones cuya fecha de inicio pertenece al período solicitado.
+11. Calcular los ingresos mediante la suma de los valores pagados de las adquisiciones correspondientes al período.
+12. Calcular la cantidad de membresías vendidas mediante el conteo de las adquisiciones del período.
+13. Devolver los indicadores calculados junto con las fechas del período consultado.
 
 La clasificación de los indicadores de estado se realiza considerando únicamente la última adquisición de cada cliente. En cambio, los indicadores comerciales utilizan todas las adquisiciones del período, independientemente de que pertenezcan a un mismo cliente.
 
 La Action utiliza `fecha_inicio` como referencia temporal para los ingresos y las membresías vendidas. Por esta razón, una modificación de esta fecha mediante RF15 cambia el período al que pertenece la adquisición.
 
-Los cálculos económicos utilizan los valores almacenados en la base de datos con precisión decimal, evitando conversiones innecesarias a números de punto flotante.
+Los cálculos económicos utilizan los valores almacenados en la base de datos y presentan los ingresos con dos posiciones decimales.
 
 Cuando no existen adquisiciones dentro del período, los indicadores de ingresos y membresías vendidas devuelven cero.
 
@@ -135,17 +135,13 @@ Implementa el método `index()`.
 4. Transformar el resultado mediante `ResumenGimnasioResource`.
 5. Devolver una respuesta JSON con HTTP `200 OK`, un mensaje de confirmación y los indicadores del resumen.
 
-El controlador mantiene separadas las responsabilidades de recepción de solicitudes, ejecución de la lógica de aplicación y construcción de respuestas.
-
 ### ResumenGimnasioResource
 
 Archivo: `app/Http/Resources/ResumenGimnasioResource.php`
 
 Transforma los resultados obtenidos por `ConsultarResumenGimnasio` en una respuesta JSON controlada.
 
-Expone los indicadores generales del gimnasio y la información correspondiente al período consultado.
-
-Los datos del resumen incluyen:
+Expone los siguientes indicadores:
 
 - `membresias_activas`
 - `membresias_por_vencer`
@@ -157,9 +153,9 @@ Los datos del resumen incluyen:
 
 El objeto `periodo` contiene las fechas inicial y final utilizadas para realizar la consulta.
 
-Los ingresos se presentan como un valor decimal, conservando el formato monetario definido por la aplicación.
+Los ingresos se presentan como un valor decimal con dos posiciones decimales.
 
-## 4. Flujos de operación
+## 4. Flujo de operación
 
 La consulta del resumen general del gimnasio se realiza mediante una solicitud HTTP `GET`.
 
@@ -167,16 +163,14 @@ La consulta del resumen general del gimnasio se realiza mediante una solicitud H
 
 `GET /api/resumen`
 
+**Nombre de ruta:** `resumen.index`
+
 **Middlewares aplicados:**
 
 - `auth:sanctum`: requiere autenticación.
 - `usuario.activo`: impide el acceso a cuentas desactivadas.
 
 La autorización por rol se realiza mediante `ConsultarResumenRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
-
-**Nombre de ruta:**
-
-`resumen.index`
 
 ### Parámetros de consulta
 
@@ -238,7 +232,7 @@ Para determinar el estado de los clientes se considera únicamente su última me
 
 La clasificación se realiza utilizando la fecha de vencimiento y la fecha actual:
 
-- **Activa:** la fecha de vencimiento es posterior al límite de diez días establecido para las membresías próximas a vencer.
+- **Activa:** la fecha de vencimiento es posterior al límite de los próximos diez días.
 - **Por vencer:** la fecha de vencimiento se encuentra entre el día actual y los diez días siguientes, incluyendo ambos límites.
 - **Vencida:** la fecha de vencimiento es anterior al día actual.
 - **Sin membresía vigente:** el cliente nunca ha adquirido una membresía o su última adquisición se encuentra vencida.
@@ -263,7 +257,7 @@ La fecha de inicio es la referencia temporal utilizada para estos cálculos. La 
 
 ### Relación con la actualización de membresías adquiridas
 
-El módulo de resumen depende de la información histórica almacenada en `membresia_adquirida`.
+El módulo de resumen depende de la información almacenada en `membresia_adquirida`.
 
 Cuando se modifica una membresía mediante RF15, la fecha de inicio puede cambiar para corregir un error en su información.
 
@@ -280,17 +274,27 @@ Esta relación permite consultar el comportamiento histórico del negocio utiliz
 
 La consulta devuelve HTTP `200 OK` y una respuesta JSON que contiene un mensaje de confirmación y los indicadores generales del gimnasio.
 
-La estructura de los datos del resumen contempla:
+La estructura de la respuesta es:
 
-- Cantidad de membresías activas.
-- Cantidad de membresías próximas a vencer.
-- Cantidad de membresías vencidas.
-- Cantidad de clientes sin membresía vigente.
-- Ingresos generados por membresías durante el período.
-- Cantidad de membresías vendidas durante el período.
-- Fecha inicial y final utilizadas para la consulta.
+```json
+{
+    "mensaje": "Resumen del gimnasio consultado correctamente.",
+    "resumen": {
+        "membresias_activas": 0,
+        "membresias_por_vencer": 0,
+        "membresias_vencidas": 0,
+        "clientes_sin_membresia_vigente": 0,
+        "ingresos_membresias": "0.00",
+        "membresias_vendidas": 0,
+        "periodo": {
+            "fecha_inicio": "2026-11-01",
+            "fecha_fin": "2026-11-30"
+        }
+    }
+}
+```
 
-Los valores concretos dependen de la información almacenada en la base de datos y del período solicitado.
+Los valores son ilustrativos y dependen de la información almacenada y del período solicitado.
 
 ### Respuestas de error
 
@@ -300,7 +304,7 @@ Los valores concretos dependen de la información almacenada en la base de datos
 | `403 Forbidden` | La cuenta del usuario está desactivada o no tiene autorización para realizar la operación. |
 | `422 Unprocessable Entity` | Las fechas enviadas incumplen las reglas de validación. |
 
-## 5. Reglas de validación y seguridad
+## 5. Reglas de validación y negocio
 
 ### Autorización por roles
 
@@ -336,13 +340,11 @@ Se permite consultar un único día cuando ambas fechas son iguales.
 
 Los indicadores de estado utilizan únicamente la última membresía adquirida de cada cliente.
 
-La fecha de vencimiento determina la clasificación de la membresía:
+La fecha de vencimiento determina la clasificación:
 
 - Una membresía con vencimiento anterior al día actual se considera vencida.
 - Una membresía cuyo vencimiento se encuentra entre hoy y los próximos diez días se considera próxima a vencer.
 - Una membresía cuyo vencimiento supera el límite de diez días se considera activa.
-
-La clasificación debe respetar los límites establecidos por la clase `EstadoMembresia`.
 
 ### Última membresía adquirida
 
@@ -383,7 +385,7 @@ No se utiliza la fecha de vencimiento ni la fecha de creación del registro para
 
 El cálculo conserva la precisión decimal de los valores almacenados en MySQL.
 
-Cuando no existen adquisiciones dentro del período, el resultado es cero.
+Cuando no existen adquisiciones dentro del período, el resultado es `0.00`.
 
 ### Membresías vendidas
 
@@ -407,32 +409,22 @@ La fecha de inicio de una membresía adquirida puede modificarse mediante RF15, 
 
 RF16 utiliza la fecha de inicio almacenada después de la actualización para determinar el período de contabilización.
 
-La corrección de una fecha de inicio no debe duplicar la adquisición ni alterar el valor pagado. Únicamente cambia el período en el que se contabiliza.
+La corrección de una fecha de inicio no duplica la adquisición ni altera el valor pagado. Únicamente cambia el período en el que se contabiliza.
 
 ### Períodos sin adquisiciones
 
 Cuando no existen adquisiciones dentro del período solicitado:
 
-- `ingresos_membresias` devuelve cero.
-- `membresias_vendidas` devuelve cero.
+- `ingresos_membresias` devuelve `0.00`.
+- `membresias_vendidas` devuelve `0`.
 
-La ausencia de adquisiciones no debe impedir que se devuelva el resto de los indicadores generales del gimnasio.
-
-### Protección de rutas
-
-El endpoint está protegido mediante autenticación con Sanctum y verificación del estado de la cuenta administrativa.
-
-La autorización por rol se realiza en el Form Request.
-
-El frontend no constituye el mecanismo de seguridad: las restricciones se aplican en el backend.
+La ausencia de adquisiciones no impide que se devuelvan los demás indicadores generales del gimnasio.
 
 ## 6. Rutas API
 
 La ruta relacionada con la consulta del resumen general del gimnasio se encuentra en:
 
 `routes/api.php`
-
-Actualmente se encuentra implementada:
 
 | Método | Endpoint | Nombre | Operación |
 |---|---|---|---|
@@ -481,13 +473,13 @@ De esta manera se verifica que la modificación de una adquisición se refleje c
 
 ### Ejecución de las pruebas
 
-Las pruebas del módulo se ejecutan mediante:
+Para ejecutar las pruebas específicas del módulo:
 
 ```bash
 herd php artisan test --filter=ConsultarResumenGimnasioTest
 ```
 
-La suite completa del proyecto se ejecuta mediante:
+Para ejecutar toda la suite del proyecto:
 
 ```bash
 herd php artisan test
@@ -501,12 +493,6 @@ herd php artisan test
 Tests: 22 passed (66 assertions)
 ```
 
-Última ejecución de la suite completa del proyecto:
-
-```text
-Tests: 319 passed (1478 assertions)
-```
-
 ## 8. Estado del módulo
 
 El módulo de consulta del resumen general del gimnasio correspondiente al RF16 se encuentra implementado y cuenta con sus respectivas pruebas automatizadas.
@@ -517,4 +503,4 @@ Los indicadores de estado consideran únicamente la última membresía adquirida
 
 También se encuentra validada la integración con RF15, garantizando que las correcciones de la fecha de inicio de una membresía adquirida se reflejen en el período correspondiente.
 
-La implementación cuenta con 22 pruebas específicas aprobadas y la suite completa del proyecto registra 319 pruebas aprobadas con 1.478 aserciones.
+La implementación cuenta con 22 pruebas específicas aprobadas y 66 aserciones.

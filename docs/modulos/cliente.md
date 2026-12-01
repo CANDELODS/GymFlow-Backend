@@ -44,7 +44,6 @@ Las operaciones del módulo están disponibles para usuarios administrativos con
 - Clasificación automática del estado de la membresía según su fecha de vencimiento.
 - Consulta de la última membresía adquirida de cada cliente.
 - Paginación de cinco registros por página y conservación de filtros entre páginas.
-- Validación de los parámetros de búsqueda, filtrado y paginación.
 - Consulta de la membresía vigente y del historial de adquisiciones de un cliente específico.
 - Separación de la membresía vigente y el historial para evitar mostrar dos veces la misma adquisición.
 - Ordenamiento del historial desde la adquisición más reciente.
@@ -52,7 +51,6 @@ Las operaciones del módulo están disponibles para usuarios administrativos con
 - Consulta de la información del usuario administrativo responsable de cada adquisición.
 - Consulta del historial de membresías de clientes deshabilitados.
 - Clasificación automática del estado de cada membresía adquirida.
-- Validación del parámetro de paginación del historial.
 - Actualización parcial de la información de clientes.
 - Validación de unicidad del documento al actualizar un cliente, excluyendo su propio registro.
 - Actualización opcional del estado durante la modificación de información.
@@ -60,7 +58,6 @@ Las operaciones del módulo están disponibles para usuarios administrativos con
 - Conservación de la autorización para el tratamiento de datos personales y su fecha durante las actualizaciones.
 - Conservación de los registros históricos de membresías al actualizar o cambiar el estado de un cliente.
 - Posibilidad de habilitar nuevamente clientes previamente deshabilitados.
-- Validación automatizada de los escenarios de registro, consulta, actualización, gestión del estado y consulta de membresías.
 
 ## 2. Tecnologías utilizadas
 
@@ -105,12 +102,14 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Campos validados:**
 
-- `nombres`: obligatorio, de tipo texto y con un máximo de 100 caracteres.
-- `apellidos`: obligatorio, de tipo texto y con un máximo de 100 caracteres.
-- `documento`: obligatorio, de tipo texto, con un máximo de 30 caracteres y único en la tabla `cliente`.
-- `telefono`: obligatorio, de tipo texto y con un máximo de 20 caracteres.
-- `autorizacion_tratamiento`: obligatorio y debe contener una aceptación válida del tratamiento de datos personales.
-- `registrar_membresia`: opcional y debe ser un valor booleano. Indica si se desea registrar la primera membresía durante la creación del cliente.
+| Campo | Reglas |
+|---|---|
+| `nombres` | Obligatorio, texto y máximo 100 caracteres. |
+| `apellidos` | Obligatorio, texto y máximo 100 caracteres. |
+| `documento` | Obligatorio, texto, máximo 30 caracteres y único en la tabla `cliente`. |
+| `telefono` | Obligatorio, texto y máximo 20 caracteres. |
+| `autorizacion_tratamiento` | Obligatorio y debe contener una aceptación válida. |
+| `registrar_membresia` | Opcional y de tipo booleano. Indica si se desea registrar la primera membresía durante la creación del cliente. |
 
 El Form Request valida exclusivamente los datos correspondientes al cliente y el indicador opcional de registro de membresía.
 
@@ -130,10 +129,12 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Parámetros validados:**
 
-- `buscar`: opcional, de tipo texto y con un máximo de 100 caracteres. Permite buscar clientes por nombres, apellidos, documento o teléfono.
-- `activo`: opcional y debe contener un valor booleano válido. Permite filtrar clientes activos o inactivos.
-- `estado_membresia`: opcional y debe corresponder a uno de los estados permitidos: `activa`, `por_vencer`, `vencida` o `sin_membresia`.
-- `page`: opcional, debe ser un número entero mayor o igual a 1. Permite especificar la página que se desea consultar.
+| Parámetro | Reglas |
+|---|---|
+| `buscar` | Opcional, texto y máximo 100 caracteres. Permite buscar por nombres, apellidos, documento o teléfono. |
+| `activo` | Opcional y debe contener un valor booleano válido. |
+| `estado_membresia` | Opcional y debe corresponder a `activa`, `por_vencer`, `vencida` o `sin_membresia`. |
+| `page` | Opcional, entero mayor o igual a 1. |
 
 El Form Request centraliza la validación de los parámetros de consulta y evita que se ejecuten búsquedas con valores inválidos.
 
@@ -171,11 +172,13 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Campos validados:**
 
-- `nombres`: opcional, obligatorio cuando se envía, de tipo texto y con un máximo de 100 caracteres.
-- `apellidos`: opcional, obligatorio cuando se envía, de tipo texto y con un máximo de 100 caracteres.
-- `documento`: opcional, obligatorio cuando se envía, de tipo texto, con un máximo de 30 caracteres y único en la tabla `cliente`, excluyendo el registro que se está actualizando.
-- `telefono`: opcional, obligatorio cuando se envía, de tipo texto y con un máximo de 20 caracteres.
-- `activo`: opcional, obligatorio cuando se envía y debe ser un valor booleano válido.
+| Campo | Reglas |
+|---|---|
+| `nombres` | Opcional; cuando se envía, es obligatorio, debe ser texto y tener máximo 100 caracteres. |
+| `apellidos` | Opcional; cuando se envía, es obligatorio, debe ser texto y tener máximo 100 caracteres. |
+| `documento` | Opcional; cuando se envía, es obligatorio, debe ser texto, tener máximo 30 caracteres y ser único, excluyendo el registro actualizado. |
+| `telefono` | Opcional; cuando se envía, es obligatorio, debe ser texto y tener máximo 20 caracteres. |
+| `activo` | Opcional; cuando se envía, es obligatorio y debe ser un valor booleano válido. |
 
 El uso de la regla `sometimes` permite realizar actualizaciones parciales, conservando los valores de los campos que no se incluyen en la solicitud.
 
@@ -235,151 +238,86 @@ Responsabilidades:
 5. Aplicar el filtro por estado del cliente cuando se proporciona el parámetro `activo`.
 6. Aplicar el filtro por estado de la última membresía adquirida.
 7. Ordenar los resultados alfabéticamente por nombres y apellidos.
-8. Devolver los resultados paginados de cinco en cinco.
+8. Paginar los resultados de cinco en cinco registros.
 9. Conservar los parámetros de consulta mediante `withQueryString()`.
 
-La búsqueda utiliza coincidencias parciales mediante `LIKE`, permitiendo encontrar clientes aunque el término ingresado corresponda solamente a una parte de sus datos.
+La búsqueda utiliza coincidencias parciales con `LIKE`.
 
-El filtro por estado de membresía consulta exclusivamente la última adquisición del cliente.
+Para el filtro `sin_membresia`, se consultan los clientes que nunca han adquirido una membresía.
 
-Para determinar los estados se utiliza la fecha de vencimiento:
-
-- `activa`: la fecha de vencimiento es posterior a los próximos diez días.
-- `por_vencer`: la fecha de vencimiento se encuentra entre el día actual y los próximos diez días, incluyendo ambos límites.
-- `vencida`: la fecha de vencimiento es anterior al día actual.
-- `sin_membresia`: el cliente no tiene membresías adquiridas.
-
-La acción utiliza `whereHas()` para filtrar según la relación `ultimaMembresiaAdquirida` y `whereDoesntHave()` para identificar clientes sin adquisiciones registradas.
-
-La paginación conserva los filtros aplicados, permitiendo navegar entre páginas sin perder los criterios de búsqueda.
+Para los demás estados, se utiliza la relación `ultimaMembresiaAdquirida`, evitando clasificar al cliente según una adquisición anterior.
 
 ### ConsultarMembresiasCliente
 
 Archivo: `app/Actions/Cliente/ConsultarMembresiasCliente.php`
 
-Centraliza la consulta de la membresía vigente y el historial de adquisiciones de un cliente específico.
+Centraliza la consulta de la membresía vigente y el historial de adquisiciones de un cliente.
 
 Responsabilidades:
 
-1. Recibir la instancia del cliente que se desea consultar.
-2. Obtener la última membresía adquirida mediante la relación `ultimaMembresiaAdquirida`.
-3. Cargar anticipadamente la relación `usuarioRegistro` para disponer de la información del usuario administrativo responsable.
-4. Comprobar si la última adquisición continúa vigente, comparando su fecha de vencimiento con la fecha actual.
-5. Identificar la membresía vigente cuando existe.
-6. Consultar las adquisiciones asociadas al cliente y cargar la información de sus usuarios responsables.
-7. Ordenar el historial desde la adquisición más reciente.
-8. Excluir del historial la membresía vigente cuando existe, evitando duplicarla en la respuesta.
-9. Paginar el historial de cinco en cinco registros y conservar los parámetros de consulta.
-10. Devolver la membresía vigente y el historial paginado.
+1. Consultar la última membresía adquirida mediante `ultimaMembresiaAdquirida()`.
+2. Cargar la relación `usuarioRegistro` para obtener el usuario administrativo responsable de la adquisición.
+3. Determinar si la última adquisición continúa vigente.
+4. Consultar el historial completo de membresías adquiridas.
+5. Cargar la información del usuario administrativo que registró cada adquisición.
+6. Ordenar el historial desde la adquisición más reciente.
+7. Excluir del historial la membresía vigente cuando exista, para evitar duplicarla.
+8. Paginar el historial de cinco en cinco registros.
+9. Conservar los parámetros de consulta mediante `withQueryString()`.
+
+La acción devuelve un arreglo con dos elementos:
+
+- `membresia_vigente`: instancia de `MembresiaAdquirida` o `null`.
+- `historial`: instancia de `LengthAwarePaginator`.
 
 La membresía se considera vigente cuando su fecha de vencimiento es igual o posterior a la fecha actual.
 
-Cuando existe una membresía vigente, esta se presenta de manera independiente y se excluye del historial. Cuando no existe, todas las adquisiciones del cliente forman parte del historial.
-
-La consulta no depende del estado activo del cliente, por lo que permite recuperar información histórica de clientes deshabilitados.
+La consulta se realiza independientemente del estado del cliente, por lo que también permite recuperar el historial de clientes deshabilitados.
 
 ### ActualizarCliente
 
 Archivo: `app/Actions/Cliente/ActualizarCliente.php`
 
-Centraliza la operación de actualización de información de clientes.
+Centraliza la actualización de información de un cliente.
 
 Responsabilidades:
 
-1. Recibir la instancia del cliente que se desea actualizar.
-2. Recibir los datos previamente validados por `ActualizarClienteRequest`.
-3. Actualizar únicamente los campos recibidos mediante Eloquent.
-4. Devolver la instancia del cliente con la información actualizada.
+1. Recibir el cliente que se actualizará y los datos previamente validados.
+2. Actualizar únicamente los campos recibidos.
+3. Recuperar el modelo actualizado mediante `refresh()`.
+4. Devolver el cliente actualizado.
 
-La acción utiliza `update()` para aplicar los datos recibidos y `refresh()` para devolver el modelo actualizado.
-
-La actualización parcial permite conservar los valores de los atributos que no se incluyen en la solicitud.
+Los campos de autorización para el tratamiento de datos personales y su fecha no se modifican mediante esta operación.
 
 ### CambiarEstadoCliente
 
 Archivo: `app/Actions/Cliente/CambiarEstadoCliente.php`
 
-Centraliza la operación de cambio de estado de los clientes.
+Centraliza la activación y desactivación de clientes.
 
 Responsabilidades:
 
-1. Recibir la instancia del cliente cuyo estado se desea modificar.
-2. Recibir el nuevo valor booleano del campo `activo`, previamente validado.
-3. Actualizar exclusivamente el estado del cliente.
-4. Devolver la instancia del cliente con su estado actualizado.
+1. Recibir el cliente y el nuevo estado.
+2. Actualizar exclusivamente el atributo `activo`.
+3. Recuperar el modelo actualizado mediante `refresh()`.
+4. Devolver el cliente actualizado.
 
-La acción utiliza `update()` para modificar únicamente el atributo `activo` y `refresh()` para devolver el modelo actualizado.
-
-Esta operación no modifica los datos personales ni los registros históricos de membresías adquiridas asociados al cliente.
-
-### EstadoMembresia
-
-Archivo: `app/Support/EstadoMembresia.php`
-
-Centraliza la lógica utilizada para determinar el estado de una membresía adquirida según su fecha de vencimiento.
-
-Esta clase evita duplicar los criterios de clasificación en los recursos que necesitan presentar el estado de una membresía.
-
-La clasificación contempla los siguientes estados:
-
-- `activa`: cuando la fecha de vencimiento es posterior a los próximos diez días.
-- `por_vencer`: cuando la fecha de vencimiento se encuentra entre el día actual y los próximos diez días, incluyendo ambos límites.
-- `vencida`: cuando la fecha de vencimiento es anterior al día actual.
-
-La comparación se realiza tomando como referencia la fecha actual del backend y considerando únicamente la fecha de vencimiento.
+La operación no modifica los demás datos personales ni los registros históricos de membresías adquiridas.
 
 ### ClienteController
 
 Archivo: `app/Http/Controllers/ClienteController.php`
 
-Coordina las solicitudes HTTP relacionadas con el registro, consulta, actualización y gestión del estado de clientes.
+Coordina las solicitudes HTTP relacionadas con la gestión de clientes.
 
-Implementa los métodos `store()`, `index()`, `update()` y `cambiarEstado()`.
+Implementa los métodos:
 
-**Responsabilidades de `store()`:**
+- `index()`: consulta clientes mediante filtros y paginación.
+- `store()`: registra clientes y, opcionalmente, su primera membresía.
+- `update()`: actualiza parcialmente la información de un cliente.
+- `cambiarEstado()`: activa o desactiva un cliente.
 
-1. Recibir la solicitud mediante `RegistrarClienteRequest`.
-2. Obtener los datos previamente validados.
-3. Ejecutar la acción `RegistrarCliente`.
-4. Transformar la información del cliente mediante `ClienteResource`.
-5. Comprobar si se solicitó el registro de la primera membresía.
-6. Cuando corresponde, validar los datos de la membresía mediante `Validator::make()` y las reglas proporcionadas por `ReglasMembresiaAdquirida`.
-7. Incorporar el identificador del cliente recién creado a los datos validados de la membresía.
-8. Ejecutar la acción `RegistrarMembresiaAdquirida` para realizar el registro.
-9. Devolver una respuesta JSON con el resultado de las operaciones.
-
-La creación del cliente y el registro de la membresía se manejan como operaciones independientes. Esto permite conservar el cliente aunque la segunda operación no pueda completarse.
-
-Los errores producidos durante el registro de la membresía se reportan mediante el mecanismo de excepciones de Laravel, sin exponer detalles internos al frontend.
-
-**Responsabilidades de `index()`:**
-
-1. Recibir la solicitud mediante `ConsultarClientesRequest`.
-2. Obtener los parámetros previamente validados mediante `validated()`.
-3. Ejecutar la acción `ConsultarClientes`.
-4. Recibir los resultados paginados de la consulta.
-5. Transformar los registros mediante `ClienteResource::collection()`.
-6. Devolver la colección JSON conservando la estructura de paginación de Laravel.
-
-**Responsabilidades de `update()`:**
-
-1. Recibir la solicitud mediante `ActualizarClienteRequest`.
-2. Recibir el cliente correspondiente mediante model binding.
-3. Obtener los datos previamente validados.
-4. Ejecutar la acción `ActualizarCliente`.
-5. Transformar la información actualizada mediante `ClienteResource`.
-6. Devolver una respuesta JSON indicando que la actualización se realizó correctamente.
-
-**Responsabilidades de `cambiarEstado()`:**
-
-1. Recibir la solicitud mediante `CambiarEstadoClienteRequest`.
-2. Recibir el cliente correspondiente mediante model binding.
-3. Obtener el valor validado de `activo`.
-4. Ejecutar la acción `CambiarEstadoCliente`.
-5. Transformar la información actualizada mediante `ClienteResource`.
-6. Devolver una respuesta JSON indicando que el estado se actualizó correctamente.
-
-Los métodos de actualización y cambio de estado delegan las operaciones en sus respectivas Actions, manteniendo separadas las responsabilidades de validación, lógica de aplicación y respuesta HTTP.
+En el registro opcional de membresías, el controlador reutiliza `ReglasMembresiaAdquirida` para validar los datos y ejecuta `RegistrarMembresiaAdquirida` cuando son válidos.
 
 ### ClienteResource
 
@@ -387,7 +325,7 @@ Archivo: `app/Http/Resources/ClienteResource.php`
 
 Transforma el modelo `Cliente` en una respuesta JSON controlada.
 
-Expone los datos correspondientes a:
+Atributos expuestos:
 
 - `id_cliente`
 - `nombres`
@@ -398,175 +336,82 @@ Expone los datos correspondientes a:
 - `autorizacion_tratamiento`
 - `fecha_autorizacion`
 
-La fecha de autorización se presenta con el formato `Y-m-d H:i:s`.
+Cuando la relación `ultimaMembresiaAdquirida` está cargada, también incluye:
 
-Adicionalmente, cuando la relación `ultimaMembresiaAdquirida` ha sido cargada, incluye:
+- `membresia`: información de la última membresía adquirida mediante `MembresiaAdquiridaResource`.
+- `estado_membresia`: estado calculado de la última membresía adquirida.
 
-- `membresia`: contiene la información de la última membresía adquirida mediante `MembresiaAdquiridaResource`. Si el cliente no tiene adquisiciones, devuelve `null`.
-- `estado_membresia`: contiene el estado calculado de la última membresía adquirida.
-
-El estado de la membresía se determina utilizando `EstadoMembresia` y los criterios establecidos para la clasificación.
-
-El Resource utiliza `whenLoaded()` para incluir la información de la membresía únicamente cuando la relación ha sido cargada previamente.
-
-Esto permite reutilizar el mismo recurso tanto en el registro de clientes como en su consulta, sin generar consultas adicionales innecesarias.
-
-No se expone información interna adicional del modelo, como los campos de marcas de tiempo de Eloquent.
-
-### MembresiaAdquiridaController
-
-Archivo: `app/Http/Controllers/MembresiaAdquiridaController.php`
-
-Coordina las solicitudes HTTP relacionadas con el registro de membresías adquiridas y la consulta de membresías de un cliente.
-
-Implementa los métodos `store()` y `porCliente()`.
-
-**Responsabilidades de `store()`:**
-
-1. Recibir la solicitud mediante `RegistrarMembresiaAdquiridaRequest`.
-2. Obtener los datos previamente validados.
-3. Ejecutar la acción `RegistrarMembresiaAdquirida`.
-4. Transformar la adquisición mediante `MembresiaAdquiridaResource`.
-5. Devolver una respuesta JSON con el resultado del registro.
-
-**Responsabilidades de `porCliente()`:**
-
-1. Recibir la solicitud mediante `ConsultarMembresiasClienteRequest`.
-2. Recibir el cliente correspondiente mediante model binding.
-3. Obtener los parámetros previamente validados.
-4. Ejecutar la acción `ConsultarMembresiasCliente`.
-5. Transformar la membresía vigente mediante `MembresiaAdquiridaResource`, cuando existe.
-6. Transformar los registros del historial mediante `MembresiaAdquiridaResource::collection()`.
-7. Resolver la colección del Resource mediante `resolve($request)` para obtener los datos ya transformados antes de incorporarlos a la respuesta personalizada.
-8. Devolver la membresía vigente, el historial y la información de paginación en una respuesta JSON.
-
-El uso de `resolve($request)` permite obtener el arreglo resultante de la transformación del Resource, en lugar de incluir directamente el objeto de la colección dentro de la respuesta personalizada.
-
-De esta manera, el controlador puede construir una estructura que contiene tanto la membresía vigente como el historial, conservando los enlaces y metadatos de paginación generados por Laravel.
+Si el cliente no tiene adquisiciones, `membresia` devuelve `null` y `estado_membresia` devuelve `sin_membresia`.
 
 ### MembresiaAdquiridaResource
 
 Archivo: `app/Http/Resources/MembresiaAdquiridaResource.php`
 
-Transforma el modelo `MembresiaAdquirida` en una respuesta JSON controlada.
+Se utiliza para transformar la información de las membresías adquiridas.
 
-Expone los datos correspondientes a:
+En las consultas de historial incluye los datos de la adquisición, el estado calculado y la información del usuario administrativo responsable cuando la relación `usuarioRegistro` está cargada.
 
-- `id_membresia_adquirida`
-- `id_cliente`
-- `id_tipo_membresia`
-- `id_usuario_registro`
-- `nombre_tipo_snapshot`
-- `duracion_dias_snapshot`
-- `fecha_inicio`
-- `fecha_vencimiento`
-- `valor_pagado`
-- `metodo_pago`
+### EstadoMembresia
 
-Adicionalmente, incorpora:
+Archivo: `app/Support/EstadoMembresia.php`
 
-- `estado`: contiene el estado calculado de la membresía mediante `EstadoMembresia`.
-- `usuario_registro`: contiene la información del usuario administrativo responsable de registrar la adquisición, cuando la relación `usuarioRegistro` ha sido cargada.
+Centraliza el cálculo del estado de una membresía adquirida según su fecha de vencimiento.
 
-La información del usuario responsable incluye su identificador, nombre de usuario, rol y estado activo.
+Estados posibles:
 
-La relación se presenta mediante `whenLoaded()`, por lo que solamente se incluye cuando ha sido cargada previamente. Esto permite conservar el comportamiento de las respuestas existentes que utilizan el mismo Resource sin cargar la relación del usuario responsable.
+| Estado | Condición |
+|---|---|
+| `vencida` | La fecha de vencimiento es anterior al día actual. |
+| `por_vencer` | La fecha de vencimiento se encuentra entre el día actual y los próximos diez días, inclusive. |
+| `activa` | La fecha de vencimiento es posterior al límite de los próximos diez días. |
+| `sin_membresia` | No existe una fecha de vencimiento asociada. |
 
-La información histórica del usuario administrativo se conserva incluso cuando su cuenta se encuentra deshabilitada.
+Esta clase se reutiliza en los recursos de clientes y membresías adquiridas para mantener una clasificación uniforme.
 
-### ReglasMembresiaAdquirida
-
-Archivo: `app/Rules/ReglasMembresiaAdquirida.php`
-
-Centraliza las reglas de validación correspondientes a los datos de una membresía adquirida.
-
-La clase proporciona tres métodos estáticos:
-
-- `rules()`: devuelve las reglas de validación de los campos de la membresía.
-- `messages()`: proporciona los mensajes personalizados para los errores de validación.
-- `attributes()`: define los nombres descriptivos de los atributos.
-
-Esta clase permite reutilizar las mismas reglas de validación tanto en `RegistrarMembresiaAdquiridaRequest` como en el proceso de registro de clientes con su primera membresía.
-
-De esta manera, se evita duplicar las reglas y se mantiene la consistencia de las validaciones entre ambos módulos.
-
-## 4. Flujos de operación
-
-### 4.1. Registro de clientes
+## 4. Flujo de registro
 
 El registro de clientes se realiza mediante una solicitud HTTP `POST`.
 
-#### Endpoint
+### Endpoint
 
 `POST /api/clientes`
+
+**Nombre de ruta:** `cliente.store`
 
 **Middlewares aplicados:**
 
 - `auth:sanctum`: requiere autenticación.
 - `usuario.activo`: impide el acceso a cuentas desactivadas.
 
-La autorización por rol se realiza mediante `RegistrarClienteRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
+La autorización por rol se realiza mediante `RegistrarClienteRequest`, que permite el acceso a usuarios con rol `dueno` o `empleado`.
 
-**Nombre de ruta:**
+### Proceso de registro
 
-`cliente.store`
+1. El usuario administrativo envía una solicitud `POST /api/clientes`.
+2. Laravel comprueba la autenticación mediante `auth:sanctum`.
+3. El middleware `VerificarUsuarioActivo` comprueba que la cuenta administrativa esté activa.
+4. `RegistrarClienteRequest` autoriza la operación y valida los datos recibidos.
+5. `ClienteController` ejecuta `RegistrarCliente`.
+6. La acción crea el cliente con estado activo y registra la autorización para el tratamiento de datos personales junto con la fecha generada por el backend.
+7. Si no se solicita registrar una membresía, el backend devuelve HTTP `201 Created` con los datos del cliente.
+8. Si se solicita registrar una membresía, el controlador valida sus datos mediante `ReglasMembresiaAdquirida`.
+9. Si los datos de la membresía son válidos, ejecuta `RegistrarMembresiaAdquirida`.
+10. Si el registro de la membresía finaliza correctamente, el backend devuelve los datos del cliente y de la membresía adquirida.
+11. Si los datos de la membresía son inválidos o se presenta una excepción durante su registro, el cliente permanece registrado y el backend informa que la membresía no pudo registrarse.
 
-#### Proceso de registro
+### Registro opcional de membresía
 
-El proceso sigue este orden:
+El campo `registrar_membresia` determina si se intenta registrar la primera membresía durante la creación del cliente.
 
-1. El usuario administrativo accede a la funcionalidad de registro de clientes.
-2. El frontend envía una solicitud `POST /api/clientes` con los datos personales y de contacto, junto con la autorización para el tratamiento de datos personales.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `RegistrarClienteRequest` autoriza la operación y valida los datos recibidos.
-6. `ClienteController` obtiene los datos previamente validados.
-7. El controlador ejecuta la acción `RegistrarCliente`.
-8. La acción crea el cliente, establece su estado inicial activo y registra la fecha de autorización.
-9. `ClienteResource` transforma el modelo registrado.
-10. El controlador comprueba si se solicitó registrar una primera membresía.
-11. Si no se solicitó una membresía, el backend devuelve HTTP `201 Created` con la información del cliente.
-12. Si se solicitó una membresía, el controlador valida sus datos y ejecuta la acción `RegistrarMembresiaAdquirida` cuando son válidos.
-13. El backend devuelve HTTP `201 Created` con el resultado del registro del cliente y, cuando corresponde, los datos de la membresía adquirida.
+Cuando su valor es `true`, se deben enviar los datos de la membresía dentro del objeto `membresia`.
 
-#### Registro opcional de la primera membresía
+Los datos se validan mediante las reglas compartidas del módulo de membresías adquiridas.
 
-El registro de la primera membresía se realiza desde la misma solicitud utilizada para crear el cliente.
+**Importante:** el registro del cliente y el registro de la membresía no constituyen una única transacción. Si la membresía no puede registrarse, el cliente permanece almacenado.
 
-Para activar esta funcionalidad, el frontend debe enviar el campo `registrar_membresia` con valor `true` e incluir el objeto `membresia` con los datos correspondientes.
+### Respuestas exitosas
 
-**Ejemplo de solicitud:**
-
-```json
-{
-    "nombres": "Carlos",
-    "apellidos": "Gomez",
-    "documento": "1234567890",
-    "telefono": "3001234567",
-    "autorizacion_tratamiento": true,
-    "registrar_membresia": true,
-    "membresia": {
-        "id_tipo_membresia": 1,
-        "fecha_inicio": "2026-11-17",
-        "valor_pagado": 80000,
-        "metodo_pago": "efectivo"
-    }
-}
-```
-
-Los valores son ilustrativos.
-
-El identificador del cliente no se envía dentro del objeto `membresia`, ya que el backend lo obtiene automáticamente a partir del cliente recién creado.
-
-La validación de los datos de la membresía se realiza después de crear el cliente, utilizando `Validator::make()` y las reglas proporcionadas por `ReglasMembresiaAdquirida`.
-
-Cuando los datos son válidos, se incorpora el identificador del cliente y se ejecuta la acción `RegistrarMembresiaAdquirida`.
-
-Esta acción reutiliza la lógica implementada en RF14, incluyendo el cálculo de la fecha de vencimiento, la conservación de snapshots y el control de concurrencia.
-
-#### Respuesta exitosa sin membresía
-
-Cuando no se solicita registrar una primera membresía, la API devuelve una respuesta JSON con la siguiente estructura:
+Cuando únicamente se registra el cliente, la API devuelve HTTP `201 Created`:
 
 ```json
 {
@@ -579,843 +424,365 @@ Cuando no se solicita registrar una primera membresía, la API devuelve una resp
         "telefono": "3001234567",
         "activo": true,
         "autorizacion_tratamiento": true,
-        "fecha_autorizacion": "2026-11-17 10:30:00"
+        "fecha_autorizacion": "2026-12-01 10:00:00"
     }
 }
 ```
 
-Los valores son ilustrativos.
-
-#### Respuesta exitosa con membresía
-
-Cuando se registra correctamente el cliente y su primera membresía, la API devuelve HTTP `201 Created` con la siguiente estructura:
-
-```json
-{
-    "mensaje": "Cliente registrado y membresía adquirida correctamente.",
-    "cliente": {
-        "id_cliente": 1,
-        "nombres": "Carlos",
-        "apellidos": "Gomez",
-        "documento": "1234567890",
-        "telefono": "3001234567",
-        "activo": true,
-        "autorizacion_tratamiento": true,
-        "fecha_autorizacion": "2026-11-17 10:30:00"
-    },
-    "membresia_adquirida": {
-        "id_membresia_adquirida": 1,
-        "id_cliente": 1,
-        "id_tipo_membresia": 1,
-        "id_usuario_registro": 1,
-        "nombre_tipo_snapshot": "Mensual",
-        "duracion_dias_snapshot": 30,
-        "fecha_inicio": "2026-11-17",
-        "fecha_vencimiento": "2026-12-16 23:59:59",
-        "valor_pagado": "80000.00",
-        "metodo_pago": "efectivo"
-    }
-}
-```
+Cuando también se registra la primera membresía, la respuesta incluye `membresia_adquirida`.
 
 Los valores son ilustrativos.
 
-#### Respuesta cuando la membresía no puede registrarse
+Cuando el cliente se registra correctamente, pero no es posible registrar la membresía, la respuesta mantiene HTTP `201 Created` e informa:
 
-Si el cliente se crea correctamente, pero los datos de la membresía no cumplen las reglas de validación, el backend conserva el cliente y devuelve HTTP `201 Created`.
+- El cliente registrado.
+- `membresia_registrada`: `false`.
+- Los errores de validación, cuando corresponda.
 
-La respuesta incluye el recurso del cliente, el indicador `membresia_registrada` con valor `false` y los errores correspondientes a la membresía.
+Si ocurre una excepción durante el registro de la membresía, se informa el resultado sin eliminar el cliente registrado.
 
-**Ejemplo de respuesta:**
-
-```json
-{
-    "mensaje": "Cliente registrado, pero no fue posible registrar la membresía.",
-    "cliente": {
-        "id_cliente": 1,
-        "nombres": "Carlos",
-        "apellidos": "Gomez",
-        "documento": "1234567890",
-        "telefono": "3001234567",
-        "activo": true,
-        "autorizacion_tratamiento": true,
-        "fecha_autorizacion": "2026-11-17 10:30:00"
-    },
-    "membresia_registrada": false,
-    "errores": {
-        "fecha_inicio": [
-            "La fecha de inicio no puede ser posterior a la fecha actual."
-        ]
-    }
-}
-```
-
-Los valores son ilustrativos.
-
-Si se produce una excepción durante el registro de la membresía, el controlador también conserva el cliente y reporta el error mediante Laravel. La respuesta comunica que no se pudo completar el registro de la membresía, sin exponer información interna de la excepción.
-
-### 4.2. Consulta de clientes
+## 5. Flujo de consulta de clientes
 
 La consulta de clientes se realiza mediante una solicitud HTTP `GET`.
 
-#### Endpoint
+### Endpoint
 
 `GET /api/clientes`
 
+**Nombre de ruta:** `cliente.index`
+
 **Middlewares aplicados:**
 
-- `auth:sanctum`: requiere autenticación.
-- `usuario.activo`: impide el acceso a cuentas desactivadas.
+- `auth:sanctum`
+- `usuario.activo`
 
-La autorización por rol se realiza mediante `ConsultarClientesRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
+La autorización por rol permite el acceso a usuarios `dueno` y `empleado`.
 
-**Nombre de ruta:**
+### Parámetros de consulta
 
-`cliente.index`
-
-#### Parámetros de consulta
-
-La consulta admite los siguientes parámetros opcionales:
-
-| Parámetro | Tipo | Descripción | Valores permitidos |
+| Parámetro | Tipo | Obligatorio | Descripción |
 |---|---|---|---|
-| `buscar` | String | Busca coincidencias parciales en nombres, apellidos, documento y teléfono. | Máximo 100 caracteres. |
-| `activo` | Boolean | Filtra según el estado del cliente. | `1` o `0`. |
-| `estado_membresia` | String | Filtra según el estado de la última membresía adquirida. | `activa`, `por_vencer`, `vencida`, `sin_membresia`. |
-| `page` | Integer | Especifica la página que se desea consultar. | Entero mayor o igual a 1. |
-
-Los parámetros pueden combinarse para obtener resultados más específicos.
-
-#### Ejemplos de consulta
-
-**Consultar todos los clientes:**
-
-```http
-GET /api/clientes
-```
-
-**Buscar clientes por nombre, apellido, documento o teléfono:**
-
-```http
-GET /api/clientes?buscar=carlos
-```
-
-**Consultar únicamente clientes activos:**
-
-```http
-GET /api/clientes?activo=1
-```
-
-**Consultar únicamente clientes inactivos:**
-
-```http
-GET /api/clientes?activo=0
-```
-
-**Consultar clientes con membresías por vencer:**
-
-```http
-GET /api/clientes?estado_membresia=por_vencer
-```
-
-**Combinar búsqueda y estado del cliente:**
-
-```http
-GET /api/clientes?buscar=carlos&activo=1
-```
-
-**Combinar estado del cliente y estado de membresía:**
-
-```http
-GET /api/clientes?activo=1&estado_membresia=activa
-```
-
-**Consultar la segunda página de resultados:**
-
-```http
-GET /api/clientes?page=2
-```
-
-#### Proceso de consulta
-
-El proceso sigue este orden:
-
-1. El usuario administrativo accede a la funcionalidad de consulta de clientes.
-2. El frontend envía una solicitud `GET /api/clientes`, incluyendo opcionalmente los parámetros de búsqueda, filtros y paginación.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `ConsultarClientesRequest` autoriza la operación y valida los parámetros recibidos.
-6. `ClienteController` obtiene los parámetros previamente validados.
-7. El controlador ejecuta la acción `ConsultarClientes`.
-8. La acción construye la consulta y carga la relación `ultimaMembresiaAdquirida`.
-9. Se aplican los filtros y criterios de búsqueda proporcionados.
-10. Los resultados se ordenan alfabéticamente por nombres y apellidos.
-11. La consulta devuelve los registros paginados de cinco en cinco, conservando los parámetros mediante `withQueryString()`.
-12. `ClienteResource::collection()` transforma los registros y conserva la información de paginación.
-13. El backend devuelve HTTP `200 OK` con los resultados y los metadatos de paginación.
-
-#### Clasificación del estado de membresía
-
-El estado de membresía se calcula a partir de la fecha de vencimiento de la última membresía adquirida del cliente.
-
-| Estado | Condición |
-|---|---|
-| `activa` | La fecha de vencimiento es posterior a los próximos diez días. |
-| `por_vencer` | La fecha de vencimiento se encuentra entre hoy y los próximos diez días, incluyendo ambos límites. |
-| `vencida` | La fecha de vencimiento es anterior al día actual. |
-| `sin_membresia` | El cliente no tiene membresías adquiridas. |
-
-La clasificación se realiza tomando como referencia la fecha actual del backend y comparando únicamente la fecha de vencimiento.
-
-El sistema siempre considera la última membresía adquirida, incluso cuando esta se encuentra vencida. No utiliza adquisiciones anteriores para determinar el estado actual del cliente.
-
-#### Respuesta exitosa
-
-La consulta devuelve una colección de clientes transformados mediante `ClienteResource`, junto con los enlaces y metadatos de paginación generados por Laravel.
-
-**Ejemplo de respuesta:**
-
-```json
-{
-    "data": [
-        {
-            "id_cliente": 1,
-            "nombres": "Carlos",
-            "apellidos": "Gomez",
-            "documento": "1234567890",
-            "telefono": "3001234567",
-            "activo": true,
-            "autorizacion_tratamiento": true,
-            "fecha_autorizacion": "2026-11-17 10:30:00",
-            "membresia": {
-                "id_membresia_adquirida": 1,
-                "id_cliente": 1,
-                "id_tipo_membresia": 1,
-                "id_usuario_registro": 1,
-                "nombre_tipo_snapshot": "Mensual",
-                "duracion_dias_snapshot": 30,
-                "fecha_inicio": "2026-11-17",
-                "fecha_vencimiento": "2026-12-16 23:59:59",
-                "valor_pagado": "80000.00",
-                "metodo_pago": "efectivo"
-            },
-            "estado_membresia": "activa"
-        }
-    ],
-    "links": {
-        "first": "http://localhost/api/clientes?page=1",
-        "last": "http://localhost/api/clientes?page=2",
-        "prev": null,
-        "next": "http://localhost/api/clientes?page=2"
-    },
-    "meta": {
-        "current_page": 1,
-        "from": 1,
-        "last_page": 2,
-        "links": [],
-        "path": "http://localhost/api/clientes",
-        "per_page": 5,
-        "to": 5,
-        "total": 7
-    }
-}
-```
-
-Los valores son ilustrativos.
-
-Cuando el cliente no tiene membresías adquiridas, el campo `membresia` devuelve `null` y `estado_membresia` devuelve `sin_membresia`.
-
-Cuando no existen resultados, la API devuelve HTTP `200 OK` con una colección vacía y los metadatos de paginación correspondientes.
-
-#### Respuestas de error
-
-| Código HTTP | Situación |
-|---|---|
-| `401 Unauthorized` | El usuario no está autenticado. |
-| `403 Forbidden` | La cuenta del usuario está desactivada o no tiene autorización para realizar la operación. |
-| `422 Unprocessable Entity` | Uno o varios parámetros de búsqueda, filtrado o paginación incumplen las reglas de validación. |
-
-### 4.3. Consulta de membresías de un cliente
-
-La consulta de membresías de un cliente se realiza mediante una solicitud HTTP `GET`.
-
-#### Endpoint
-
-`GET /api/clientes/{cliente}/membresias`
-
-**Middlewares aplicados:**
-
-- `auth:sanctum`: requiere autenticación.
-- `usuario.activo`: impide el acceso a cuentas desactivadas.
-
-La autorización por rol se realiza mediante `ConsultarMembresiasClienteRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
-
-**Nombre de ruta:**
-
-`cliente.membresias.index`
-
-#### Parámetros de consulta
-
-La consulta admite el siguiente parámetro opcional:
-
-| Parámetro | Tipo | Descripción | Valores permitidos |
-|---|---|---|---|
-| `page` | Integer | Especifica la página del historial que se desea consultar. | Entero mayor o igual a 1. |
-
-El identificador del cliente se proporciona mediante el parámetro de ruta `{cliente}`.
-
-#### Ejemplos de consulta
-
-**Consultar las membresías de un cliente:**
-
-```http
-GET /api/clientes/1/membresias
-```
-
-**Consultar la segunda página del historial:**
-
-```http
-GET /api/clientes/1/membresias?page=2
-```
-
-#### Proceso de consulta
-
-El proceso sigue este orden:
-
-1. El usuario administrativo selecciona un cliente registrado.
-2. El frontend envía una solicitud `GET /api/clientes/{cliente}/membresias`, incluyendo opcionalmente el parámetro de paginación.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario administrativo continúe activa.
-5. Laravel identifica al cliente mediante model binding.
-6. `ConsultarMembresiasClienteRequest` autoriza la operación y valida los parámetros recibidos.
-7. `MembresiaAdquiridaController` obtiene los datos previamente validados.
-8. El controlador ejecuta la acción `ConsultarMembresiasCliente`.
-9. La acción consulta la última adquisición y comprueba si continúa vigente.
-10. Cuando existe una membresía vigente, la separa del historial para evitar duplicarla.
-11. La acción consulta las adquisiciones del cliente, incluyendo la relación `usuarioRegistro`.
-12. El historial se ordena desde la adquisición más reciente y se pagina de cinco en cinco.
-13. `MembresiaAdquiridaResource` transforma la membresía vigente y los registros del historial.
-14. El controlador utiliza `resolve($request)` para obtener los datos transformados de la colección y construir la respuesta JSON personalizada.
-15. El backend devuelve HTTP `200 OK` con la membresía vigente, cuando existe, y el historial paginado.
-
-La consulta no exige que el cliente se encuentre activo. Por lo tanto, también es posible consultar las adquisiciones de clientes deshabilitados.
-
-#### Membresía vigente
-
-Cuando el cliente tiene una adquisición vigente, esta se presenta en el campo `membresia_vigente`.
-
-Se considera vigente cuando la fecha de vencimiento es igual o posterior a la fecha actual.
-
-Si el cliente no tiene una membresía vigente, el campo devuelve `null`.
-
-La membresía vigente no se incluye nuevamente dentro del historial.
-
-#### Historial de adquisiciones
-
-El historial contiene las adquisiciones anteriores del cliente y también incluye la última adquisición cuando esta se encuentra vencida.
-
-Los registros se ordenan desde la adquisición más reciente, utilizando la fecha de inicio y criterios adicionales de ordenamiento para mantener resultados consistentes.
-
-El historial se pagina de cinco en cinco registros y conserva los parámetros de consulta mediante `withQueryString()`.
-
-Cuando el cliente no tiene adquisiciones, el historial devuelve una colección vacía.
-
-#### Estado de las membresías
-
-Cada adquisición incluye el campo `estado`, calculado mediante `EstadoMembresia`.
-
-| Estado | Condición |
-|---|---|
-| `activa` | La fecha de vencimiento es posterior a los próximos diez días. |
-| `por_vencer` | La fecha de vencimiento se encuentra entre hoy y los próximos diez días, incluyendo ambos límites. |
-| `vencida` | La fecha de vencimiento es anterior al día actual. |
-
-La clasificación utiliza la fecha actual del backend y compara únicamente la fecha de vencimiento.
-
-#### Usuario responsable de la adquisición
-
-Cada adquisición incluye el campo `usuario_registro`, que contiene la información del usuario administrativo responsable de registrar la membresía.
-
-La información contempla:
-
-- `id_usuario`: identificador del usuario administrativo.
-- `usuario`: nombre de usuario.
-- `rol`: rol del usuario.
-- `activo`: estado actual de la cuenta administrativa.
-
-La relación `usuarioRegistro` se carga anticipadamente mediante Eloquent para evitar consultas adicionales al transformar los recursos.
-
-La información del responsable se conserva aunque su cuenta administrativa haya sido deshabilitada.
-
-#### Respuesta exitosa
-
-La API devuelve HTTP `200 OK`.
-
-**Ejemplo de respuesta con membresía vigente e historial:**
-
-```json
-{
-    "mensaje": "Información de membresías consultada correctamente.",
-    "membresia_vigente": {
-        "id_membresia_adquirida": 2,
-        "id_cliente": 1,
-        "id_tipo_membresia": 1,
-        "id_usuario_registro": 1,
-        "nombre_tipo_snapshot": "Mensual",
-        "duracion_dias_snapshot": 30,
-        "fecha_inicio": "2026-11-17",
-        "fecha_vencimiento": "2026-12-16 23:59:59",
-        "valor_pagado": "80000.00",
-        "metodo_pago": "efectivo",
-        "estado": "activa",
-        "usuario_registro": {
-            "id_usuario": 1,
-            "usuario": "admin",
-            "rol": "dueno",
-            "activo": true
-        }
-    },
-    "historial": {
-        "data": [
-            {
-                "id_membresia_adquirida": 1,
-                "id_cliente": 1,
-                "id_tipo_membresia": 1,
-                "id_usuario_registro": 1,
-                "nombre_tipo_snapshot": "Mensual",
-                "duracion_dias_snapshot": 30,
-                "fecha_inicio": "2026-10-17",
-                "fecha_vencimiento": "2026-11-15 23:59:59",
-                "valor_pagado": "80000.00",
-                "metodo_pago": "efectivo",
-                "estado": "vencida",
-                "usuario_registro": {
-                    "id_usuario": 1,
-                    "usuario": "admin",
-                    "rol": "dueno",
-                    "activo": true
-                }
-            }
-        ],
-        "links": {
-            "first": "http://localhost/api/clientes/1/membresias?page=1",
-            "last": "http://localhost/api/clientes/1/membresias?page=1",
-            "prev": null,
-            "next": null
-        },
-        "meta": {
-            "current_page": 1,
-            "from": 1,
-            "last_page": 1,
-            "links": [],
-            "path": "http://localhost/api/clientes/1/membresias",
-            "per_page": 5,
-            "to": 1,
-            "total": 1
-        }
-    }
-}
-```
-
-Los valores son ilustrativos y representan la estructura de la respuesta.
-
-Cuando el cliente no tiene una membresía vigente, `membresia_vigente` devuelve `null` y el historial conserva las adquisiciones existentes.
-
-Cuando el cliente no tiene adquisiciones registradas, la respuesta incluye `membresia_vigente` con valor `null` y un historial vacío.
-
-#### Respuestas de error
-
-| Código HTTP | Situación |
-|---|---|
-| `401 Unauthorized` | El usuario no está autenticado. |
-| `403 Forbidden` | La cuenta del usuario está desactivada o no tiene autorización para realizar la operación. |
-| `404 Not Found` | El cliente solicitado no existe. |
-| `422 Unprocessable Entity` | El parámetro de paginación incumple las reglas de validación. |
-
-### 4.4. Actualización de clientes
-
-La actualización de clientes se realiza mediante una solicitud HTTP `PATCH`.
-
-#### Endpoint
-
-`PATCH /api/clientes/{cliente}`
-
-**Middlewares aplicados:**
-
-- `auth:sanctum`: requiere autenticación.
-- `usuario.activo`: impide el acceso a cuentas desactivadas.
-
-La autorización por rol se realiza mediante `ActualizarClienteRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
-
-**Nombre de ruta:**
-
-`cliente.update`
-
-#### Proceso de actualización
-
-1. El usuario administrativo selecciona un cliente registrado.
-2. El frontend envía una solicitud `PATCH /api/clientes/{cliente}` con los campos que desea modificar.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. Laravel identifica el cliente mediante model binding.
-6. `ActualizarClienteRequest` autoriza la operación y valida los campos recibidos.
-7. El controlador obtiene los datos previamente validados.
-8. El controlador ejecuta la acción `ActualizarCliente`.
-9. La acción actualiza únicamente los campos recibidos.
-10. `ClienteResource` transforma el modelo actualizado.
-11. El backend devuelve HTTP `200 OK` con el resultado de la operación.
-
-#### Actualización parcial
-
-La solicitud permite modificar uno o varios campos editables sin necesidad de enviar toda la información del cliente.
-
-Los campos disponibles son:
-
-- `nombres`
-- `apellidos`
-- `documento`
-- `telefono`
-- `activo`
-
-El campo `activo` permite modificar el estado del cliente durante la actualización de información.
-
-Los campos que no se envían conservan sus valores originales.
-
-La autorización para el tratamiento de datos personales y su fecha no pueden modificarse mediante este endpoint.
-
-#### Ejemplo de solicitud
-
-```json
-{
-    "nombres": "Juan Carlos",
-    "telefono": "3119876543"
-}
-```
-
-Los valores son ilustrativos.
-
-#### Respuesta exitosa
-
-La API devuelve HTTP `200 OK`.
-
-```json
-{
-    "mensaje": "Cliente actualizado correctamente.",
-    "cliente": {
-        "id_cliente": 1,
-        "nombres": "Juan Carlos",
-        "apellidos": "Gomez",
-        "documento": "1234567890",
-        "telefono": "3119876543",
-        "activo": true,
-        "autorizacion_tratamiento": true,
-        "fecha_autorizacion": "2026-11-17 10:30:00"
-    }
-}
-```
-
-Los valores son ilustrativos.
-
-### 4.5. Cambio de estado de clientes
-
-El cambio de estado de clientes se realiza mediante una solicitud HTTP `PATCH`.
-
-#### Endpoint
-
-`PATCH /api/clientes/{cliente}/estado`
-
-**Middlewares aplicados:**
-
-- `auth:sanctum`: requiere autenticación.
-- `usuario.activo`: impide el acceso a cuentas desactivadas.
-
-La autorización por rol se realiza mediante `CambiarEstadoClienteRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
-
-**Nombre de ruta:**
-
-`cliente.estado`
-
-#### Proceso de cambio de estado
-
-1. El usuario administrativo selecciona un cliente registrado.
-2. El frontend envía una solicitud `PATCH /api/clientes/{cliente}/estado` con el nuevo valor de `activo`.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. Laravel identifica el cliente mediante model binding.
-6. `CambiarEstadoClienteRequest` autoriza la operación y valida el valor recibido.
-7. El controlador obtiene el valor booleano validado.
-8. El controlador ejecuta la acción `CambiarEstadoCliente`.
-9. La acción modifica exclusivamente el campo `activo`.
-10. `ClienteResource` transforma el modelo actualizado.
-11. El backend devuelve HTTP `200 OK` con el resultado de la operación.
-
-#### Habilitación y deshabilitación
-
-El campo `activo` determina la disponibilidad del cliente para las operaciones que requieren un cliente habilitado.
-
-- `true`: habilita al cliente.
-- `false`: deshabilita al cliente.
-
-Un cliente deshabilitado conserva sus datos personales y sus registros históricos de membresías adquiridas.
-
-El cliente puede habilitarse nuevamente mediante este mismo endpoint, enviando `activo` con valor `true`.
-
-#### Ejemplo de solicitud
-
-```json
-{
-    "activo": false
-}
-```
-
-#### Respuesta exitosa
-
-La API devuelve HTTP `200 OK`.
-
-```json
-{
-    "mensaje": "Estado del cliente actualizado correctamente.",
-    "cliente": {
-        "id_cliente": 1,
-        "nombres": "Carlos",
-        "apellidos": "Gomez",
-        "documento": "1234567890",
-        "telefono": "3001234567",
-        "activo": false,
-        "autorizacion_tratamiento": true,
-        "fecha_autorizacion": "2026-11-17 10:30:00"
-    }
-}
-```
-
-Los valores son ilustrativos.
-
-## 5. Reglas de validación y seguridad
-
-### Autorización por roles
-
-El registro, consulta, actualización, cambio de estado y consulta de membresías de clientes están permitidos a los usuarios con rol `dueno` y `empleado`.
-
-La autorización se comprueba mediante los respectivos Form Requests:
-
-- `RegistrarClienteRequest`.
-- `ConsultarClientesRequest`.
-- `ConsultarMembresiasClienteRequest`.
-- `ActualizarClienteRequest`.
-- `CambiarEstadoClienteRequest`.
-
-### Nombres y apellidos
-
-Los nombres y apellidos son obligatorios durante el registro y deben ser valores de tipo texto.
-
-Cada campo admite un máximo de 100 caracteres.
-
-Durante la actualización, estos campos son opcionales, pero si se envían deben contener un valor válido y no pueden estar vacíos.
-
-### Documento
-
-El documento es obligatorio durante el registro, debe ser de tipo texto y admite un máximo de 30 caracteres.
-
-Su valor debe ser único dentro de la tabla `cliente`.
-
-No se permite registrar dos clientes con el mismo documento.
-
-Durante la actualización, el documento también debe ser único. La validación excluye el registro del cliente que se está modificando, permitiendo conservar su propio documento sin generar un error de unicidad.
-
-### Teléfono
-
-El teléfono es obligatorio durante el registro, debe ser de tipo texto y admite un máximo de 20 caracteres.
-
-Durante la actualización, es opcional, pero si se envía debe cumplir las mismas reglas de validación.
-
-### Autorización para el tratamiento de datos personales
-
-La autorización para el tratamiento de datos personales es obligatoria durante el registro.
-
-El campo `autorizacion_tratamiento` debe contener un valor aceptado por la regla `accepted` de Laravel.
-
-No se permite registrar un cliente sin esta autorización.
-
-La fecha en que se concede la autorización se genera automáticamente mediante `now()` en el backend, por lo que el frontend no puede establecerla directamente.
-
-Los campos `autorizacion_tratamiento` y `fecha_autorizacion` no forman parte de los atributos editables de RF9. Por lo tanto, las operaciones de actualización no modifican su información.
-
-### Estado inicial del cliente
-
-Los clientes se registran inicialmente activos.
-
-El estado se establece automáticamente en la acción `RegistrarCliente`, independientemente de los datos adicionales que puedan enviarse desde el frontend.
-
-### Registro opcional de membresía
-
-El campo `registrar_membresia` es opcional y debe contener un valor booleano válido.
-
-Cuando se omite o contiene `false`, el sistema registra únicamente el cliente.
-
-Cuando contiene `true`, el controlador intenta validar y registrar la membresía incluida en el objeto `membresia`.
-
-La ausencia o invalidez de los datos de membresía no impide la creación del cliente.
-
-### Validación de la membresía adquirida
-
-Los datos de la primera membresía utilizan las reglas centralizadas en `ReglasMembresiaAdquirida`.
-
-Las validaciones contemplan:
-
-- `id_tipo_membresia`: obligatorio, de tipo entero y debe corresponder a un tipo de membresía existente y activo.
-- `fecha_inicio`: obligatoria, debe cumplir el formato `Y-m-d` y no puede ser posterior a la fecha actual.
-- `valor_pagado`: obligatorio, de tipo numérico y mayor que cero.
-- `metodo_pago`: obligatorio, de tipo texto y debe pertenecer a las opciones permitidas: `efectivo`, `nequi`, `bancolombia` u `otro`.
-
-El identificador del cliente se obtiene directamente del registro creado y se incorpora desde el backend.
-
-### Validación de parámetros de consulta
-
-Los parámetros de consulta de clientes se validan mediante `ConsultarClientesRequest`.
-
-Las reglas contemplan:
-
-- `buscar`: debe ser de tipo texto y no superar los 100 caracteres.
-- `activo`: debe contener un valor booleano válido.
-- `estado_membresia`: debe corresponder a uno de los estados permitidos: `activa`, `por_vencer`, `vencida` o `sin_membresia`.
-- `page`: debe ser un número entero mayor o igual a 1.
-
-La consulta de membresías de un cliente utiliza `ConsultarMembresiasClienteRequest`, que valida el parámetro `page` como un número entero mayor o igual a 1.
-
-No se ejecutan consultas cuando los parámetros recibidos incumplen las reglas de validación.
-
-### Actualización de información
-
-La actualización de clientes se realiza mediante `ActualizarClienteRequest`.
-
-Los campos editables son `nombres`, `apellidos`, `documento`, `telefono` y `activo`.
-
-Todos son opcionales, pero cuando se envían deben cumplir sus respectivas reglas de validación.
-
-La operación permite actualizar parcialmente la información, conservando los valores de los campos omitidos.
-
-### Unicidad del documento durante la actualización
-
-El documento debe continuar siendo único dentro de la tabla `cliente`.
-
-Durante la actualización, la validación excluye el registro del cliente que se está modificando mediante `Rule::unique()->ignore()`.
-
-Esto permite conservar el documento actual del cliente, pero impide utilizar el documento perteneciente a otro cliente.
-
-### Gestión del estado del cliente
-
-El estado se puede modificar mediante dos operaciones:
-
-- Actualización de información: permite enviar `activo` opcionalmente junto con otros campos editables.
-- Cambio de estado: modifica exclusivamente `activo` mediante el endpoint `/clientes/{cliente}/estado`.
-
-La segunda operación requiere que el campo `activo` esté presente y contenga un valor booleano válido.
-
-### Conservación de información personal e histórica
-
-Las operaciones de actualización y cambio de estado no modifican los campos `autorizacion_tratamiento` y `fecha_autorizacion`.
-
-Tampoco eliminan ni modifican las membresías adquiridas asociadas al cliente.
-
-Deshabilitar un cliente no implica eliminar su información ni sus registros históricos.
-
-### Disponibilidad de clientes
-
-Las operaciones que requieren un cliente habilitado deben comprobar que su estado `activo` sea verdadero.
-
-Un cliente deshabilitado no debe estar disponible para dichas operaciones, pero puede habilitarse nuevamente mediante el endpoint de cambio de estado.
-
-La consulta de membresías de un cliente no requiere que este se encuentre habilitado, ya que su finalidad es permitir la consulta de la información histórica.
-
-### Búsqueda de clientes
-
-La búsqueda se realiza mediante coincidencias parciales en los siguientes campos:
+| `buscar` | String | No | Término utilizado para buscar por nombres, apellidos, documento o teléfono. |
+| `activo` | Boolean | No | Filtra clientes activos o inactivos. |
+| `estado_membresia` | String | No | Filtra por estado de la última membresía adquirida. |
+| `page` | Integer | No | Número de página que se desea consultar. |
+
+Los valores permitidos para `estado_membresia` son:
+
+- `activa`
+- `por_vencer`
+- `vencida`
+- `sin_membresia`
+
+### Proceso de consulta
+
+1. El usuario administrativo solicita consultar los clientes.
+2. El frontend envía una solicitud `GET /api/clientes`.
+3. Laravel comprueba la autenticación y el estado activo de la cuenta administrativa.
+4. `ConsultarClientesRequest` autoriza la operación y valida los parámetros recibidos.
+5. `ClienteController` ejecuta `ConsultarClientes` con los filtros validados.
+6. La acción construye la consulta y carga anticipadamente la última membresía adquirida.
+7. Se aplican los filtros de búsqueda, estado del cliente y estado de membresía.
+8. Los resultados se ordenan por nombres y apellidos.
+9. La consulta se pagina de cinco en cinco registros.
+10. `ClienteResource::collection()` transforma los resultados.
+11. El backend devuelve HTTP `200 OK` con los clientes y la información de paginación.
+
+### Búsqueda
+
+La búsqueda utiliza coincidencias parciales en los siguientes campos:
 
 - Nombres.
 - Apellidos.
 - Documento.
 - Teléfono.
 
-El término ingresado se aplica sobre estos campos mediante condiciones `LIKE`, agrupadas para que la búsqueda pueda combinarse correctamente con los demás filtros.
+Ejemplo:
+
+`GET /api/clientes?buscar=carlos`
+
+La consulta devuelve los clientes que contienen el término en alguno de los campos indicados.
 
 ### Filtro por estado del cliente
 
-El parámetro `activo` permite consultar clientes según su estado:
+El parámetro `activo` permite consultar:
 
-- `1`: clientes activos.
-- `0`: clientes inactivos.
+- Clientes activos mediante `activo=true`.
+- Clientes inactivos mediante `activo=false`.
 
-La implementación utiliza `array_key_exists()` para identificar si el parámetro fue enviado, permitiendo aplicar correctamente el filtro incluso cuando su valor es `false` o `0`.
+Ejemplos:
+
+`GET /api/clientes?activo=true`
+
+`GET /api/clientes?activo=false`
 
 ### Filtro por estado de membresía
 
-El parámetro `estado_membresia` permite filtrar los clientes según el estado de su última adquisición.
+El parámetro `estado_membresia` permite filtrar clientes según la última membresía adquirida.
 
-Los estados permitidos son:
+Ejemplos:
 
-- `activa`.
-- `por_vencer`.
-- `vencida`.
-- `sin_membresia`.
+`GET /api/clientes?estado_membresia=activa`
 
-La consulta utiliza exclusivamente la relación `ultimaMembresiaAdquirida` para determinar el estado de la membresía.
+`GET /api/clientes?estado_membresia=por_vencer`
 
-Los clientes sin adquisiciones se identifican mediante `whereDoesntHave('membresiasAdquiridas')`.
+`GET /api/clientes?estado_membresia=vencida`
 
-### Clasificación de membresías
+`GET /api/clientes?estado_membresia=sin_membresia`
 
-La clasificación se realiza tomando como referencia la fecha actual del backend.
+Los estados se determinan según la fecha de vencimiento de la última adquisición, no según cualquier membresía anterior del cliente.
 
-- Una membresía se considera `activa` cuando vence después de los próximos diez días.
-- Se considera `por_vencer` cuando vence entre hoy y los próximos diez días, incluyendo ambos límites.
-- Se considera `vencida` cuando su fecha de vencimiento es anterior al día actual.
-- Se considera `sin_membresia` cuando el cliente no tiene adquisiciones registradas.
+### Combinación de filtros
 
-La comparación se realiza sobre la fecha, sin considerar la hora del vencimiento.
+Los parámetros pueden combinarse en una misma solicitud.
 
-La lógica de clasificación se centraliza en `EstadoMembresia` para reutilizar los mismos criterios en los recursos que presentan el estado de una membresía.
+Ejemplo:
+
+`GET /api/clientes?buscar=carlos&activo=true&estado_membresia=activa`
+
+Esta consulta devuelve clientes activos que coincidan con la búsqueda y cuya última membresía tenga estado `activa`.
 
 ### Paginación
 
-Los resultados de la consulta de clientes se devuelven mediante la paginación de Laravel, con un límite de cinco registros por página.
+La consulta devuelve cinco clientes por página.
 
-El historial de adquisiciones también se pagina de cinco en cinco registros.
+Ejemplo:
 
-Se utiliza `withQueryString()` para conservar los parámetros de consulta en los enlaces de navegación.
+`GET /api/clientes?page=2`
 
-El parámetro `page` permite consultar una página específica y debe ser un entero mayor o igual a 1.
+Los filtros aplicados se conservan al cambiar de página mediante `withQueryString()`.
 
-### Integridad de las operaciones
+### Respuestas de error
 
-La creación del cliente y el registro de la primera membresía no se ejecutan dentro de una única transacción que revierta ambas operaciones.
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta administrativa está desactivada o no tiene autorización. |
+| `422 Unprocessable Entity` | Los parámetros de consulta incumplen las reglas de validación. |
 
-Esto permite que un error en el registro de la membresía no elimine un cliente que ya fue creado correctamente.
+## 6. Flujo de consulta de membresías de un cliente
 
-La acción `RegistrarMembresiaAdquirida` conserva su propia lógica transaccional, incluyendo las comprobaciones y los bloqueos necesarios para mantener la integridad de la adquisición.
+La consulta de membresías se realiza mediante una solicitud HTTP `GET`.
 
-### Protección de rutas
+### Endpoint
 
-Las operaciones del módulo están protegidas mediante autenticación con Sanctum y verificación del estado de la cuenta administrativa.
+`GET /api/clientes/{cliente}/membresias`
 
-La autorización por rol se aplica en el backend mediante los respectivos Form Requests.
+**Nombre de ruta:** `cliente.membresias.index`
 
-El frontend no constituye el mecanismo de seguridad: las restricciones se aplican en el servidor.
+**Middlewares aplicados:**
 
-### Protección de información personal
+- `auth:sanctum`
+- `usuario.activo`
 
-El recurso `ClienteResource` controla los atributos que se exponen en las respuestas JSON.
+La autorización por rol permite el acceso a usuarios `dueno` y `empleado`.
 
-La información se presenta mediante los campos definidos para el módulo, evitando exponer atributos internos adicionales del modelo.
+### Proceso de consulta
 
-Los recursos de membresías también controlan los datos que se exponen, incluyendo la información del usuario responsable únicamente cuando la relación ha sido cargada.
+1. El usuario administrativo selecciona un cliente.
+2. El frontend envía una solicitud `GET /api/clientes/{cliente}/membresias`.
+3. Laravel comprueba la autenticación y el estado activo de la cuenta administrativa.
+4. `ConsultarMembresiasClienteRequest` autoriza la operación y valida el parámetro de paginación.
+5. Laravel identifica al cliente mediante model binding.
+6. `MembresiaAdquiridaController` ejecuta `ConsultarMembresiasCliente`.
+7. La acción obtiene la última membresía adquirida y determina si continúa vigente.
+8. Se consulta el historial de adquisiciones, incluyendo la información del usuario administrativo responsable.
+9. Si existe una membresía vigente, se excluye del historial para evitar duplicarla.
+10. El historial se ordena desde la adquisición más reciente y se pagina de cinco en cinco registros.
+11. `MembresiaAdquiridaResource` transforma la membresía vigente y los registros históricos.
+12. El backend devuelve HTTP `200 OK` con la información organizada en dos secciones.
 
-## 6. Rutas API
+### Estructura de la respuesta
+
+La respuesta contiene tres elementos:
+
+- `mensaje`: confirmación de la consulta.
+- `membresia_vigente`: información de la última membresía cuando continúa vigente; de lo contrario, `null`.
+- `historial`: colección paginada de las demás adquisiciones del cliente.
+
+Ejemplo de estructura:
+
+```json
+{
+    "mensaje": "Información de membresías consultada correctamente.",
+    "membresia_vigente": null,
+    "historial": {
+        "data": [],
+        "links": {},
+        "meta": {}
+    }
+}
+```
+
+La estructura es ilustrativa. Laravel genera los enlaces y metadatos de paginación.
+
+### Membresía vigente
+
+Se considera vigente cuando la fecha de vencimiento de la última adquisición es igual o posterior al día actual.
+
+Si la última adquisición está vencida, `membresia_vigente` devuelve `null`.
+
+### Historial de adquisiciones
+
+El historial contiene las adquisiciones del cliente, excluyendo la membresía vigente cuando esta se presenta por separado.
+
+Los registros se ordenan mediante:
+
+1. `fecha_inicio` descendente.
+2. `created_at` descendente.
+3. `id_membresia_adquirida` descendente.
+
+Cada registro incluye la información del usuario administrativo responsable de la adquisición.
+
+El historial se pagina de cinco en cinco registros y permite consultar clientes deshabilitados.
+
+### Parámetro de paginación
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `page` | Integer | No | Página del historial que se desea consultar. |
+
+Ejemplo:
+
+`GET /api/clientes/1/membresias?page=2`
+
+### Respuestas de error
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta administrativa está desactivada o no tiene autorización. |
+| `404 Not Found` | El cliente solicitado no existe. |
+| `422 Unprocessable Entity` | El parámetro de paginación incumple las reglas de validación. |
+
+## 7. Flujo de actualización y gestión del estado
+
+El módulo permite actualizar parcialmente la información de un cliente y gestionar su estado.
+
+Estas operaciones pueden realizarse mediante dos endpoints independientes.
+
+### Actualizar información
+
+**Endpoint:** `PATCH /api/clientes/{cliente}`
+
+**Nombre de ruta:** `cliente.update`
+
+Permite modificar parcialmente:
+
+- Nombres.
+- Apellidos.
+- Documento.
+- Teléfono.
+- Estado de activación.
+
+Los campos que no se envían conservan sus valores actuales.
+
+La autorización para el tratamiento de datos personales y su fecha no se pueden modificar mediante este endpoint.
+
+**Proceso:**
+
+1. El usuario administrativo envía una solicitud `PATCH` con los campos que desea modificar.
+2. Laravel comprueba la autenticación y que la cuenta administrativa esté activa.
+3. `ActualizarClienteRequest` autoriza la operación y valida los datos recibidos.
+4. Laravel identifica al cliente mediante model binding.
+5. `ClienteController` ejecuta `ActualizarCliente`.
+6. La acción actualiza únicamente los campos recibidos.
+7. Se recupera el modelo actualizado.
+8. El backend devuelve HTTP `200 OK` con el cliente actualizado mediante `ClienteResource`.
+
+### Cambiar estado
+
+**Endpoint:** `PATCH /api/clientes/{cliente}/estado`
+
+**Nombre de ruta:** `cliente.estado`
+
+Recibe el campo booleano `activo`:
+
+- `true`: habilita al cliente.
+- `false`: deshabilita al cliente.
+
+Esta operación modifica exclusivamente el estado del cliente.
+
+**Proceso:**
+
+1. El usuario administrativo envía una solicitud `PATCH` con el nuevo estado.
+2. Laravel comprueba la autenticación y que la cuenta administrativa esté activa.
+3. `CambiarEstadoClienteRequest` autoriza la operación y valida el campo `activo`.
+4. Laravel identifica al cliente mediante model binding.
+5. `ClienteController` ejecuta `CambiarEstadoCliente`.
+6. La acción actualiza exclusivamente el estado.
+7. Se recupera el modelo actualizado.
+8. El backend devuelve HTTP `200 OK` con el cliente y su estado actualizado.
+
+### Conservación de información e historial
+
+La actualización de información no modifica la autorización para el tratamiento de datos personales ni su fecha.
+
+La desactivación de un cliente tampoco elimina sus datos ni sus membresías adquiridas.
+
+Cuando un cliente se deshabilita, sus registros históricos continúan asociados a él y pueden consultarse mediante el endpoint de membresías.
+
+### Respuestas de error
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta administrativa está desactivada o no tiene autorización. |
+| `404 Not Found` | El cliente solicitado no existe. |
+| `422 Unprocessable Entity` | Los datos enviados incumplen las reglas de validación. |
+
+## 8. Reglas de negocio
+
+### Registro de clientes
+
+- El documento de identidad debe ser único.
+- Los nombres, apellidos, documento y teléfono son obligatorios durante el registro.
+- La autorización para el tratamiento de datos personales es obligatoria.
+- El estado inicial del cliente se establece automáticamente como activo.
+- La fecha de autorización se genera en el backend.
+- El registro de la primera membresía es opcional.
+
+### Registro de la primera membresía
+
+- La membresía se registra únicamente cuando `registrar_membresia` tiene valor `true`.
+- Se reutilizan las reglas de validación del módulo de membresías adquiridas.
+- Si los datos de la membresía son inválidos, el cliente permanece registrado.
+- Si ocurre una excepción durante el registro de la membresía, el cliente permanece registrado.
+- El identificador del cliente creado se incorpora automáticamente a los datos de la membresía.
+
+### Consulta de clientes
+
+- La búsqueda se realiza por nombres, apellidos, documento y teléfono.
+- Los filtros de estado del cliente y estado de membresía pueden combinarse.
+- El estado de membresía se determina utilizando exclusivamente la última adquisición.
+- Los resultados se ordenan alfabéticamente por nombres y apellidos.
+- La paginación contiene cinco registros por página.
+
+### Consulta de membresías
+
+- Se consulta la última adquisición para determinar si existe una membresía vigente.
+- La membresía vigente se presenta separada del historial.
+- Una adquisición presentada como vigente no se repite en el historial.
+- El historial se ordena desde la adquisición más reciente.
+- Cada adquisición conserva la referencia del usuario administrativo que la registró.
+- La consulta está disponible incluso cuando el cliente se encuentra deshabilitado.
+- El historial se pagina de cinco en cinco registros.
+
+### Actualización y estado
+
+- La actualización permite modificar parcialmente los datos personales y de contacto.
+- El documento debe continuar siendo único.
+- La autorización para el tratamiento de datos personales y su fecha no son editables.
+- El estado puede modificarse durante la actualización general o mediante el endpoint independiente.
+- El endpoint de cambio de estado modifica exclusivamente el atributo `activo`.
+- Deshabilitar un cliente no elimina sus registros históricos.
+- Un cliente deshabilitado puede habilitarse nuevamente.
+
+## 9. Rutas API
 
 Las rutas relacionadas con el módulo de clientes se encuentran en:
 
 `routes/api.php`
-
-Actualmente se encuentran implementadas:
 
 | Método | Endpoint | Nombre | Operación |
 |---|---|---|---|
@@ -1429,13 +796,15 @@ Todas las rutas están protegidas mediante `auth:sanctum` y `usuario.activo`.
 
 La autorización por rol se realiza mediante los respectivos Form Requests, que permiten el acceso a usuarios con rol `dueno` o `empleado`.
 
-## 7. Pruebas automatizadas
+## 10. Pruebas automatizadas
+
+Las pruebas del módulo se implementan mediante PHPUnit y verifican los escenarios de registro, consulta, actualización, gestión del estado y consulta de membresías.
 
 ### Pruebas de registro de clientes
 
 Archivo: `tests/Feature/Cliente/RegistrarClienteTest.php`
 
-Se implementaron 23 pruebas mediante PHPUnit para verificar el comportamiento del registro de clientes y su integración con el registro opcional de membresías adquiridas.
+Se implementaron 23 pruebas para verificar el comportamiento del registro de clientes y su integración con el registro opcional de membresías adquiridas.
 
 **Escenarios comprobados:**
 
@@ -1467,67 +836,29 @@ Se implementaron 23 pruebas mediante PHPUnit para verificar el comportamiento de
 
 Archivo: `tests/Feature/Cliente/ConsultarClientesTest.php`
 
-Se implementaron 30 pruebas mediante PHPUnit para verificar los permisos, la búsqueda, los filtros, la clasificación de membresías, la paginación y las combinaciones de parámetros de consulta.
+Se implementaron 30 pruebas para verificar los permisos, la búsqueda, los filtros, la clasificación de membresías, la paginación y las combinaciones de parámetros de consulta.
 
 **Escenarios comprobados:**
 
-**1. Consulta y permisos**
-
-- Un dueño puede consultar clientes.
-- Un empleado puede consultar clientes.
-- Un usuario no autenticado no puede consultar clientes.
-- Un usuario inactivo no puede consultar clientes.
-
-**2. Búsqueda de clientes**
-
-- Buscar clientes por nombres.
-- Buscar clientes por apellidos.
-- Buscar clientes por documento.
-- Buscar clientes por teléfono.
-- Realizar búsquedas mediante coincidencias parciales.
-- Consultar todos los clientes cuando no se proporciona un término de búsqueda.
-
-**3. Estado del cliente**
-
-- Consultar únicamente clientes activos.
-- Consultar únicamente clientes inactivos.
-
-**4. Estado de membresía**
-
-- Consultar clientes con membresías activas.
-- Consultar clientes con membresías por vencer.
-- Consultar clientes con membresías vencidas.
-- Consultar clientes sin membresías adquiridas.
-- Comprobar la clasificación del estado de membresía según la fecha de vencimiento.
-- Verificar los límites de vencimiento: día actual, diez días y once días.
-- Comprobar que se consulte el estado de la última membresía adquirida.
-
-**5. Paginación**
-
-- Comprobar que los clientes se paginen de cinco en cinco.
-- Consultar los registros correspondientes a la segunda página.
-- Verificar que los filtros aplicados se conserven en los enlaces de paginación.
-
-**6. Validación de parámetros**
-
-- Rechazar términos de búsqueda que no sean texto.
-- Rechazar términos de búsqueda que superen los 100 caracteres.
-- Rechazar valores inválidos para el estado del cliente.
-- Rechazar estados de membresía no permitidos.
-- Rechazar números de página menores que 1.
-
-**7. Combinación de filtros y casos adicionales**
-
-- Combinar búsqueda y estado del cliente.
-- Combinar estado del cliente y estado de membresía.
-- Comprobar que una búsqueda sin coincidencias devuelva una colección vacía.
-- Comprobar que la consulta funcione cuando no existen clientes registrados.
+- Consulta por usuarios con rol `dueno` y `empleado`.
+- Rechazo de usuarios no autenticados e inactivos.
+- Búsqueda por nombres, apellidos, documento y teléfono.
+- Coincidencias parciales.
+- Consulta de clientes activos e inactivos.
+- Filtrado por membresías activas, por vencer, vencidas y clientes sin membresías.
+- Clasificación según la fecha de vencimiento.
+- Consulta del estado de la última membresía adquirida.
+- Paginación de cinco registros por página.
+- Conservación de filtros al cambiar de página.
+- Validación de búsqueda, estados y paginación.
+- Combinación de filtros.
+- Consulta sin resultados y sin clientes registrados.
 
 ### Pruebas de consulta de membresías de clientes
 
 Archivo: `tests/Feature/MembresiaAdquirida/ConsultarMembresiasClienteTest.php`
 
-Se implementaron 14 pruebas mediante PHPUnit para verificar los permisos, la consulta de la membresía vigente, el historial de adquisiciones, la clasificación de estados, la información del usuario responsable y la paginación.
+El archivo contiene actualmente 15 métodos de prueba. Se verifican los permisos, la consulta de la membresía vigente, el historial de adquisiciones, la clasificación de estados, la información del usuario responsable y la paginación.
 
 **Escenarios comprobados:**
 
@@ -1541,16 +872,17 @@ Se implementaron 14 pruebas mediante PHPUnit para verificar los permisos, la con
 8. La membresía vigente se muestra separada del historial.
 9. Se calcula correctamente el estado de las membresías.
 10. Se conserva la información del usuario que registró la adquisición.
-11. El historial se ordena desde la adquisición más reciente.
-12. El historial se pagina de cinco en cinco registros.
-13. No se puede consultar una página menor que uno.
-14. No se puede consultar una página que no sea entera.
+11. Si la membresía más reciente está vencida, se conserva el historial.
+12. El historial se ordena desde la adquisición más reciente.
+13. El historial se pagina de cinco en cinco registros.
+14. No se puede consultar una página menor que uno.
+15. No se puede consultar una página que no sea entera.
 
 ### Pruebas de actualización de clientes
 
 Archivo: `tests/Feature/Cliente/ActualizarClienteTest.php`
 
-Se implementaron 16 pruebas mediante PHPUnit para verificar la actualización parcial de información, la validación de los campos editables, la autorización y la conservación de los registros históricos.
+Se implementaron 16 pruebas para verificar la actualización parcial de información, la validación de los campos editables, la autorización y la conservación de los registros históricos.
 
 **Escenarios comprobados:**
 
@@ -1575,7 +907,7 @@ Se implementaron 16 pruebas mediante PHPUnit para verificar la actualización pa
 
 Archivo: `tests/Feature/Cliente/CambiarEstadoClienteTest.php`
 
-Se implementaron 10 pruebas mediante PHPUnit para verificar la habilitación y deshabilitación de clientes, la autorización de la operación y la conservación de la información asociada.
+Se implementaron 10 pruebas para verificar la habilitación y deshabilitación de clientes, la autorización de la operación y la conservación de la información asociada.
 
 **Escenarios comprobados:**
 
@@ -1628,21 +960,19 @@ Para ejecutar todas las pruebas del módulo de clientes:
 herd php artisan test tests/Feature/Cliente
 ```
 
-Para ejecutar todas las pruebas del módulo de membresías adquiridas:
+Para ejecutar las pruebas de consulta de membresías:
 
 ```bash
-herd php artisan test tests/Feature/MembresiaAdquirida
+herd php artisan test tests/Feature/MembresiaAdquirida/ConsultarMembresiasClienteTest.php
 ```
 
-Para ejecutar todas las pruebas del proyecto:
+Para ejecutar toda la suite del backend:
 
 ```bash
 herd php artisan test
 ```
 
 ### Resultado de las pruebas
-
-Últimos resultados individuales registrados:
 
 **Registro de clientes:**
 
@@ -1671,39 +1001,33 @@ Tests: 10 passed (31 assertions)
 **Consulta de membresías de clientes:**
 
 ```text
-Tests: 14 passed (59 assertions)
+Tests: 15 passed (65 assertions)
 ```
 
 **Resultado consolidado de las funcionalidades documentadas del módulo de clientes:**
 
 ```text
-Tests: 93 passed (489 assertions)
+Tests: 94 passed (495 assertions)
 ```
 
-## 8. Estado del módulo
+## 11. Estado del módulo
 
-El módulo de gestión de clientes cuenta con las funcionalidades de registro (RF7), consulta (RF8), actualización y gestión del estado (RF9), y consulta de información de membresías (RF10), implementadas y validadas mediante pruebas automatizadas.
+El módulo de gestión de clientes contempla las funcionalidades de registro (RF7), consulta (RF8), actualización y gestión del estado (RF9), y consulta de información de membresías (RF10).
 
-La funcionalidad de registro permite crear clientes con sus datos personales y de contacto, exigir la autorización para el tratamiento de datos personales y establecer automáticamente su estado inicial activo.
+El registro permite crear clientes con sus datos personales y de contacto, exigir la autorización para el tratamiento de datos personales y establecer automáticamente su estado inicial activo.
 
 También permite registrar opcionalmente la primera membresía del cliente durante la misma solicitud, reutilizando las reglas de validación y la lógica de negocio del módulo de membresías adquiridas.
 
-La funcionalidad de consulta permite obtener los clientes registrados mediante búsquedas parciales y filtros por estado del cliente y estado de la última membresía adquirida.
+La consulta permite obtener los clientes registrados mediante búsquedas parciales y filtros por estado del cliente y estado de la última membresía adquirida.
 
-Además, proporciona la clasificación automática de las membresías según sus fechas de vencimiento y la paginación de cinco registros por página, conservando los filtros aplicados durante la navegación.
+La consulta de membresías permite obtener la membresía vigente de un cliente, cuando existe, y consultar su historial completo de adquisiciones. El historial se presenta de forma independiente a la membresía vigente, se ordena desde la adquisición más reciente y se pagina de cinco en cinco registros.
 
-La funcionalidad de consulta de membresías permite obtener la membresía vigente de un cliente, cuando existe, y consultar su historial completo de adquisiciones.
-
-El historial se presenta de forma independiente a la membresía vigente, se ordena desde la adquisición más reciente y se pagina de cinco en cinco registros. Cada adquisición incluye la información del usuario administrativo responsable de su registro.
+Cada adquisición incluye la información del usuario administrativo responsable de su registro.
 
 La consulta del historial está disponible incluso para clientes deshabilitados y conserva la información de los usuarios responsables aunque sus cuentas administrativas se encuentren inactivas.
 
-La funcionalidad de actualización de clientes permite modificar parcialmente los datos personales y de contacto, validar la unicidad del documento y gestionar el estado del cliente.
-
-El módulo dispone de dos operaciones independientes: una para actualizar la información del cliente, incluyendo opcionalmente su estado, y otra para cambiar exclusivamente su estado.
+La actualización permite modificar parcialmente los datos personales y de contacto, validar la unicidad del documento y gestionar el estado del cliente.
 
 Los clientes deshabilitados conservan su información y el historial de membresías adquiridas, y pueden habilitarse nuevamente cuando corresponda.
 
 Los requerimientos RF7, RF8, RF9 y RF10 cuentan con pruebas automatizadas que verifican sus reglas de negocio, validaciones, permisos y respuestas de la API.
-
-El módulo cuenta con 93 pruebas automatizadas y 489 aserciones superadas en las funcionalidades documentadas.

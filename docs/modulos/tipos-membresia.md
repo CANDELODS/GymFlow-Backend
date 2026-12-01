@@ -4,41 +4,35 @@
 
 El módulo de gestión de tipos de membresía permite administrar las modalidades de membresía que ofrece el gimnasio.
 
-Actualmente, contempla el registro de nuevos tipos de membresía, definiendo su nombre, duración en días y precio. Cada tipo registrado queda habilitado inicialmente para que pueda utilizarse en el registro de membresías adquiridas por los clientes.
+Contempla el registro de nuevos tipos de membresía, definiendo su nombre, duración en días y precio. Cada tipo registrado queda habilitado inicialmente para que pueda utilizarse en el registro de membresías adquiridas por los clientes.
 
-También permite consultar los tipos registrados, buscar por coincidencias parciales del nombre y filtrar los resultados según su estado. La consulta se encuentra disponible para usuarios administrativos con rol Dueño o Empleado y presenta los resultados en páginas de cinco registros, ordenados alfabéticamente por nombre.
+También permite consultar los tipos registrados, buscar por coincidencias parciales del nombre y filtrar los resultados según su estado. La consulta está disponible para usuarios administrativos con rol `dueno` o `empleado` y presenta los resultados en páginas de cinco registros, ordenados alfabéticamente por nombre.
 
-Además, permite consultar individualmente un tipo de membresía mediante su identificador.
+Adicionalmente, permite consultar individualmente un tipo de membresía mediante su identificador.
 
-También permite actualizar de forma parcial o simultánea el nombre, la duración, el precio y el estado de un tipo de membresía. El estado también puede modificarse mediante una operación específica de activación o desactivación.
+El módulo también permite actualizar de forma parcial o simultánea el nombre, la duración, el precio y el estado de un tipo de membresía. El estado puede modificarse mediante una operación específica de activación o desactivación.
+
+La desactivación de un tipo de membresía no implica su eliminación. Si existen membresías adquiridas asociadas, estas conservan su información histórica y permanecen intactas. Un tipo desactivado deja de estar disponible para nuevas adquisiciones, pero no afecta los registros creados anteriormente.
 
 Las operaciones del módulo están disponibles para usuarios administrativos con rol Dueño o Empleado.
-
-La desactivación de un tipo de membresía no implica su eliminación. Si existen membresías adquiridas asociadas, estas conservan su información histórica y permanecen intactas. Un tipo desactivado deja de estar disponible para nuevas adquisiciones, pero no afecta los registros que fueron creados anteriormente.
 
 ### Funcionalidades implementadas
 
 - Registro de nuevos tipos de membresía.
 - Definición del nombre, duración y precio.
 - Validación de unicidad del nombre.
-- Validación de la duración y el precio mediante reglas de negocio.
+- Validación de la duración y el precio.
 - Asignación automática del estado inicial habilitado.
-- Protección de la operación mediante autenticación y verificación del estado de la cuenta.
-- Respuestas controladas mediante un Resource.
-- Validación automatizada de los escenarios de registro.
 - Consulta de tipos de membresía con búsqueda por nombre y filtros por estado.
+- Consulta individual mediante el identificador del registro.
 - Ordenamiento alfabético y paginación de cinco registros por página.
 - Conservación de los filtros al navegar entre páginas.
-- Validación automatizada de los escenarios de consulta.
-- Consulta individual de un tipo de membresía mediante su identificador.
 - Actualización parcial de los atributos de un tipo de membresía.
 - Actualización simultánea de nombre, duración, precio y estado.
-- Activación y desactivación de tipos de membresía mediante una operación específica.
-- Protección de las operaciones de actualización frente a usuarios no autenticados e inactivos.
-- Validación del estado y conservación de los atributos no modificados.
-- Conservación de las membresías adquiridas asociadas al desactivar un tipo de membresía.
+- Activación y desactivación mediante una operación específica.
+- Conservación de los atributos no modificados durante las actualizaciones.
+- Conservación de las membresías adquiridas asociadas al desactivar un tipo.
 - Protección de las operaciones concurrentes de registro de membresías adquiridas y desactivación de tipos mediante transacciones y bloqueos de registros.
-- Validación automatizada de los escenarios de actualización y cambio de estado.
 
 ## 2. Tecnologías utilizadas
 
@@ -66,6 +60,8 @@ Configuraciones principales:
 - Conversión de `precio` a decimal con dos posiciones.
 - Conversión de `activo` a booleano.
 
+También define la relación `membresiasAdquiridas()`, que permite consultar las adquisiciones asociadas al tipo de membresía.
+
 ### RegistrarTipoMembresiaRequest
 
 Archivo: `app/Http/Requests/TipoMembresia/RegistrarTipoMembresiaRequest.php`
@@ -78,13 +74,15 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Campos validados:**
 
-- `nombre`: obligatorio, de tipo texto, con un máximo de 100 caracteres y único en la tabla `tipo_membresia`.
-- `duracion_dias`: obligatoria, de tipo entero y mayor que cero.
-- `precio`: obligatorio, de tipo numérico, mayor que cero y con un máximo de dos decimales.
+| Campo | Reglas |
+|---|---|
+| `nombre` | Obligatorio, texto, máximo 100 caracteres y único en `tipo_membresia`. |
+| `duracion_dias` | Obligatoria, entero y mayor que cero. |
+| `precio` | Obligatorio, numérico, mayor que cero y con máximo dos decimales. |
 
 También proporciona mensajes de validación personalizados en español.
 
-La validación de unicidad utiliza la restricción de la base de datos, respetando su configuración de comparación de nombres.
+La validación de unicidad respeta la configuración de comparación de nombres de la base de datos.
 
 ### RegistrarTipoMembresia
 
@@ -96,10 +94,10 @@ Responsabilidades:
 
 1. Recibir los datos previamente validados.
 2. Crear el tipo de membresía mediante Eloquent.
-3. Recuperar los valores actualizados desde la base de datos mediante `refresh()`.
+3. Recuperar los valores almacenados mediante `refresh()`.
 4. Devolver la instancia del tipo de membresía registrado.
 
-La recuperación mediante `refresh()` permite obtener también los valores asignados automáticamente por la base de datos, como el estado inicial habilitado.
+La recuperación mediante `refresh()` permite obtener los valores asignados automáticamente por la base de datos, como el estado inicial habilitado.
 
 ### ConsultarTiposMembresiaRequest
 
@@ -113,9 +111,11 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Parámetros validados:**
 
-- `nombre`: opcional, de tipo texto y con un máximo de 100 caracteres. Se utiliza para buscar coincidencias parciales.
-- `activo`: opcional, de tipo booleano. Permite filtrar los tipos habilitados (`1`) o deshabilitados (`0`).
-- `page`: opcional, de tipo entero y con un valor mínimo de 1.
+| Parámetro | Reglas |
+|---|---|
+| `nombre` | Opcional, texto y máximo 100 caracteres. Se utiliza para buscar coincidencias parciales. |
+| `activo` | Opcional y de tipo booleano. Permite filtrar los tipos habilitados o deshabilitados. |
+| `page` | Opcional, entero y mínimo 1. |
 
 También proporciona mensajes de validación personalizados en español.
 
@@ -128,59 +128,13 @@ Centraliza la consulta de tipos de membresía.
 Responsabilidades:
 
 1. Construir la consulta sobre el modelo `TipoMembresia`.
-2. Aplicar el filtro por nombre cuando se proporciona, utilizando coincidencias parciales.
-3. Aplicar el filtro por estado cuando se proporciona, permitiendo consultar tanto registros activos como inactivos.
+2. Aplicar el filtro por nombre cuando se proporciona, utilizando coincidencias parciales mediante `LIKE`.
+3. Aplicar el filtro por estado cuando se proporciona.
 4. Ordenar los resultados alfabéticamente por nombre.
 5. Paginar los resultados en grupos de cinco registros.
-6. Conservar los parámetros de búsqueda y filtrado en los enlaces de paginación.
+6. Conservar los parámetros de búsqueda y filtrado mediante `withQueryString()`.
 
-### TipoMembresiaController
-
-Archivo: `app/Http/Controllers/TipoMembresiaController.php`
-
-Coordina las solicitudes HTTP relacionadas con la gestión de tipos de membresía.
-
-Implementa los métodos `store()` para registrar nuevos tipos de membresía, `index()` para consultar los tipos registrados, `show()` para consultar un tipo específico, `update()` para actualizar sus atributos y `cambiarEstado()` para activar o desactivar un tipo de membresía.
-
-**Responsabilidades de `store()`:**
-
-1. Recibir la solicitud mediante `RegistrarTipoMembresiaRequest`.
-2. Obtener los datos previamente validados.
-3. Ejecutar la acción `RegistrarTipoMembresia`.
-4. Transformar el resultado mediante `TipoMembresiaResource`.
-5. Devolver una respuesta JSON con HTTP `201 Created`.
-
-**Responsabilidades de `index()`:**
-
-1. Recibir la solicitud mediante `ConsultarTiposMembresiaRequest`.
-2. Obtener los filtros previamente validados.
-3. Ejecutar la acción `ConsultarTiposMembresia`.
-4. Transformar los resultados mediante `TipoMembresiaResource`.
-5. Devolver una colección JSON con los datos y la información de paginación.
-
-**Responsabilidades de `show()`:**
-
-1. Recibir el identificador del tipo de membresía mediante el parámetro `$id`.
-2. Buscar el registro utilizando `TipoMembresia::findOrFail($id)`.
-3. Generar una respuesta `404 Not Found` cuando el tipo de membresía no existe.
-4. Transformar el modelo encontrado mediante `TipoMembresiaResource`.
-5. Devolver el recurso correspondiente con HTTP `200 OK`.
-
-**Responsabilidades de `update()`:**
-
-1. Recibir la solicitud mediante `ActualizarTipoMembresiaRequest`.
-2. Obtener los datos previamente validados, que pueden incluir uno o varios de los atributos `nombre`, `duracion_dias`, `precio` y `activo`.
-3. Ejecutar la acción `ActualizarTipoMembresia`.
-4. Transformar el resultado mediante `TipoMembresiaResource`.
-5. Devolver HTTP `200 OK` con un mensaje de confirmación y los datos actualizados.
-
-**Responsabilidades de `cambiarEstado()`:**
-
-1. Recibir la solicitud mediante `CambiarEstadoTipoMembresiaRequest`.
-2. Obtener el valor booleano validado de `activo`.
-3. Ejecutar la acción `CambiarEstadoTipoMembresia`.
-4. Transformar el resultado mediante `TipoMembresiaResource`.
-5. Devolver HTTP `200 OK` con un mensaje de confirmación y el estado actualizado.
+El filtro por estado utiliza `array_key_exists()` para permitir las consultas con valores falsy, como `false` o `0`.
 
 ### ActualizarTipoMembresiaRequest
 
@@ -194,12 +148,16 @@ Permite realizar la operación a usuarios autenticados con rol `dueno` o `emplea
 
 **Campos validados:**
 
-- `nombre`: opcional; cuando se envía, es obligatorio, de tipo texto, con un máximo de 100 caracteres y único, permitiendo conservar el nombre del propio registro.
-- `duracion_dias`: opcional; cuando se envía, es obligatoria, de tipo entero y mayor que cero.
-- `precio`: opcional; cuando se envía, es obligatorio, de tipo numérico, mayor que cero y con un máximo de dos decimales.
-- `activo`: opcional; cuando se envía, es obligatorio y debe ser un valor booleano.
+| Campo | Reglas |
+|---|---|
+| `nombre` | Opcional; cuando se envía, es obligatorio, texto, máximo 100 caracteres y único, permitiendo conservar el nombre del propio registro. |
+| `duracion_dias` | Opcional; cuando se envía, es obligatoria, entera y mayor que cero. |
+| `precio` | Opcional; cuando se envía, es obligatorio, numérico, mayor que cero y con máximo dos decimales. |
+| `activo` | Opcional; cuando se envía, es obligatorio y debe ser un valor booleano. |
 
-El uso de `sometimes` permite realizar actualizaciones parciales. Los atributos omitidos conservan sus valores actuales. También es posible actualizar varios atributos, incluido el estado, en una sola solicitud.
+El uso de `sometimes` permite realizar actualizaciones parciales. Los atributos omitidos conservan sus valores actuales.
+
+También es posible actualizar varios atributos, incluido el estado, en una sola solicitud.
 
 ### ActualizarTipoMembresia
 
@@ -211,7 +169,7 @@ Responsabilidades:
 
 1. Recibir el modelo y los datos previamente validados.
 2. Actualizar únicamente los atributos recibidos mediante Eloquent.
-3. Recuperar los valores actualizados desde la base de datos mediante `refresh()`.
+3. Recuperar los valores actualizados mediante `refresh()`.
 4. Devolver la instancia actualizada del tipo de membresía.
 
 ### CambiarEstadoTipoMembresiaRequest
@@ -220,7 +178,11 @@ Archivo: `app/Http/Requests/TipoMembresia/CambiarEstadoTipoMembresiaRequest.php`
 
 Valida y autoriza las solicitudes específicas de activación o desactivación.
 
-Permite la operación a usuarios autenticados con rol `dueno` o `empleado`. El campo `activo` es obligatorio y debe contener un valor booleano.
+Permite la operación a usuarios autenticados con rol `dueno` o `empleado`.
+
+El campo `activo` es obligatorio y debe contener un valor booleano válido.
+
+También proporciona mensajes de validación personalizados en español.
 
 ### CambiarEstadoTipoMembresia
 
@@ -228,11 +190,31 @@ Archivo: `app/Actions/TipoMembresia/CambiarEstadoTipoMembresia.php`
 
 Centraliza la activación y desactivación de tipos de membresía.
 
-La operación se ejecuta dentro de una transacción y vuelve a consultar el registro utilizando `lockForUpdate()` antes de modificar su estado. Esto permite serializar los cambios concurrentes sobre el mismo tipo de membresía.
+La operación se ejecuta dentro de una transacción y vuelve a consultar el registro utilizando `lockForUpdate()` antes de modificar su estado.
 
-El bloqueo también interviene en la coordinación con el registro de membresías adquiridas, ya que ambas operaciones consultan y bloquean el mismo registro de tipo de membresía. De esta manera, se evita que una adquisición y una desactivación trabajen simultáneamente sobre estados contradictorios.
+Este bloqueo permite coordinar la desactivación con el registro de membresías adquiridas, ya que ambas operaciones bloquean el mismo registro de tipo de membresía.
+
+De esta manera, se evita que una adquisición y una desactivación trabajen simultáneamente sobre estados contradictorios.
 
 La desactivación modifica únicamente el atributo `activo`. No elimina el tipo de membresía ni modifica las adquisiciones históricas asociadas.
+
+### TipoMembresiaController
+
+Archivo: `app/Http/Controllers/TipoMembresiaController.php`
+
+Coordina las solicitudes HTTP relacionadas con la gestión de tipos de membresía.
+
+Implementa los métodos:
+
+- `index()`: consulta los tipos de membresía mediante filtros y paginación.
+- `store()`: registra nuevos tipos de membresía.
+- `show()`: consulta un tipo de membresía específico.
+- `update()`: actualiza sus atributos.
+- `cambiarEstado()`: activa o desactiva un tipo de membresía.
+
+Sus responsabilidades son recibir las solicitudes mediante los Form Requests correspondientes, ejecutar las acciones de negocio y devolver las respuestas mediante `TipoMembresiaResource`.
+
+La consulta individual utiliza `TipoMembresia::findOrFail($id)`, por lo que Laravel devuelve HTTP `404 Not Found` cuando el registro no existe.
 
 ### TipoMembresiaResource
 
@@ -250,42 +232,34 @@ Atributos expuestos:
 
 ## 4. Flujos de operación
 
-El registro de tipos de membresía se realiza mediante una solicitud HTTP `POST`.
+### Registro de tipos de membresía
 
-### Endpoint
+El registro se realiza mediante una solicitud HTTP `POST`.
 
-`POST /api/tipos-membresia`
+**Endpoint:** `POST /api/tipos-membresia`
+
+**Nombre de ruta:** `tipos-membresia.store`
 
 **Middlewares aplicados:**
 
 - `auth:sanctum`: requiere autenticación.
 - `usuario.activo`: impide el acceso a cuentas desactivadas.
 
-La autorización por rol se realiza mediante `RegistrarTipoMembresiaRequest`, que permite únicamente a usuarios con rol `dueno` o `empleado`.
+La autorización por rol se realiza mediante `RegistrarTipoMembresiaRequest`, que permite el acceso a usuarios con rol `dueno` o `empleado`.
 
-**Nombre de ruta:**
+**Proceso de registro:**
 
-`tipos-membresia.store`
+1. El usuario administrativo envía una solicitud `POST /api/tipos-membresia`.
+2. Laravel comprueba la autenticación mediante `auth:sanctum`.
+3. El middleware `VerificarUsuarioActivo` comprueba que la cuenta continúe activa.
+4. `RegistrarTipoMembresiaRequest` autoriza la operación y valida los datos recibidos.
+5. `TipoMembresiaController` obtiene los datos validados.
+6. El controlador ejecuta la acción `RegistrarTipoMembresia`.
+7. La acción crea el registro mediante Eloquent y recupera los valores almacenados.
+8. `TipoMembresiaResource` transforma el modelo registrado.
+9. El backend devuelve HTTP `201 Created` con un mensaje de confirmación y los datos del tipo de membresía.
 
-### Proceso de registro
-
-El proceso sigue este orden:
-
-1. El usuario administrativo accede a la funcionalidad de registro de tipos de membresía.
-2. El frontend envía una solicitud `POST /api/tipos-membresia`.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `RegistrarTipoMembresiaRequest` autoriza la operación y valida los datos recibidos.
-6. `TipoMembresiaController` obtiene los datos validados.
-7. El controlador ejecuta la acción `RegistrarTipoMembresia`.
-8. La acción crea el registro mediante Eloquent.
-9. La acción recupera los valores almacenados mediante `refresh()`.
-10. `TipoMembresiaResource` transforma el modelo registrado.
-11. El backend devuelve HTTP `201 Created` con un mensaje de confirmación y los datos del tipo de membresía.
-
-### Respuesta exitosa
-
-La API devuelve una respuesta JSON con la siguiente estructura:
+**Respuesta exitosa:**
 
 ```json
 {
@@ -302,21 +276,21 @@ La API devuelve una respuesta JSON con la siguiente estructura:
 
 Los valores son ilustrativos.
 
-### Respuestas de error
+**Respuestas de error:**
 
 | Código HTTP | Situación |
 |---|---|
 | `401 Unauthorized` | El usuario no está autenticado. |
-| `403 Forbidden` | La cuenta del usuario está desactivada o no tiene autorización para realizar la operación. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene autorización. |
 | `422 Unprocessable Entity` | Los datos enviados incumplen las reglas de validación. |
 
-### Flujo de consulta
+### Consulta general de tipos de membresía
 
-La consulta de tipos de membresía se realiza mediante una solicitud HTTP `GET`.
+La consulta se realiza mediante una solicitud HTTP `GET`.
 
-**Endpoint:**
+**Endpoint:** `GET /api/tipos-membresia`
 
-`GET /api/tipos-membresia`
+**Nombre de ruta:** `tipos-membresia.index`
 
 **Parámetros opcionales:**
 
@@ -333,60 +307,40 @@ Los parámetros pueden combinarse. Por ejemplo:
 - `GET /api/tipos-membresia?nombre=mens&activo=0`
 - `GET /api/tipos-membresia?nombre=mens&activo=0&page=2`
 
-**Nombre de ruta:** `tipos-membresia.index`.
+La respuesta utiliza la estructura de colección de Laravel Resource, con los resultados dentro de `data` y la información de paginación en `links` y `meta`.
 
-La respuesta utiliza la estructura de colección de Laravel Resource, con los resultados dentro de `data` y la información de paginación en `links` y `meta`. Si no existen registros o no se encuentran coincidencias, `data` contiene una colección vacía.
-
-El proceso sigue este orden:
-
-1. El usuario administrativo solicita la consulta de tipos de membresía.
-2. El frontend envía una solicitud `GET /api/tipos-membresia`, incluyendo los filtros opcionales.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `ConsultarTiposMembresiaRequest` autoriza la operación y valida los parámetros recibidos.
-6. `TipoMembresiaController` obtiene los filtros validados.
-7. El controlador ejecuta la acción `ConsultarTiposMembresia`.
-8. La acción aplica los filtros, ordena los resultados por nombre y pagina los registros de cinco en cinco.
-9. `TipoMembresiaResource` transforma los resultados.
-10. El backend devuelve HTTP `200 OK` con la colección y los metadatos de paginación.
-
-### Flujo de consulta individual
-
-La consulta de un tipo de membresía específico se realiza mediante una solicitud HTTP `GET`.
-
-**Endpoint:**
-
-`GET /api/tipos-membresia/{id}`
-
-**Nombre de ruta:** `tipos-membresia.show`.
-
-La operación está protegida mediante `auth:sanctum` y `usuario.activo`. El acceso está permitido a usuarios administrativos con rol `dueno` o `empleado`.
+Si no existen registros o no se encuentran coincidencias, `data` contiene una colección vacía.
 
 **Proceso de consulta:**
 
-1. El usuario administrativo solicita la consulta de un tipo de membresía específico.
-2. El frontend envía una solicitud `GET /api/tipos-membresia/{id}`, proporcionando el identificador del registro.
-3. Laravel comprueba la autenticación mediante `auth:sanctum`.
-4. El middleware `VerificarUsuarioActivo` comprueba que la cuenta del usuario continúe activa.
-5. `TipoMembresiaController` recibe el identificador y busca el registro mediante `TipoMembresia::findOrFail($id)`.
-6. Si el registro existe, `TipoMembresiaResource` transforma el modelo.
-7. El backend devuelve HTTP `200 OK` con los datos del tipo de membresía.
+1. El usuario administrativo solicita la consulta de tipos de membresía.
+2. El frontend envía una solicitud `GET /api/tipos-membresia`, incluyendo los filtros opcionales.
+3. Laravel comprueba la autenticación y el estado activo de la cuenta.
+4. `ConsultarTiposMembresiaRequest` autoriza la operación y valida los parámetros recibidos.
+5. `TipoMembresiaController` obtiene los filtros validados.
+6. El controlador ejecuta la acción `ConsultarTiposMembresia`.
+7. La acción aplica los filtros, ordena los resultados por nombre y pagina los registros de cinco en cinco.
+8. `TipoMembresiaResource` transforma los resultados.
+9. El backend devuelve HTTP `200 OK` con la colección y los metadatos de paginación.
 
-**Respuesta exitosa:**
+### Consulta individual de un tipo de membresía
 
-```json
-{
-    "data": {
-        "id_tipo_membresia": 1,
-        "nombre": "Mensual",
-        "duracion_dias": 30,
-        "precio": "80000.00",
-        "activo": true
-    }
-}
-```
+La consulta individual se realiza mediante una solicitud HTTP `GET`.
 
-Los valores son ilustrativos.
+**Endpoint:** `GET /api/tipos-membresia/{id}`
+
+**Nombre de ruta:** `tipos-membresia.show`
+
+La operación está protegida mediante `auth:sanctum` y `usuario.activo`. El acceso está disponible para usuarios administrativos con rol `dueno` o `empleado`.
+
+**Proceso de consulta:**
+
+1. El usuario administrativo solicita un tipo de membresía específico.
+2. El frontend envía una solicitud `GET /api/tipos-membresia/{id}`.
+3. Laravel comprueba la autenticación y el estado activo de la cuenta.
+4. `TipoMembresiaController` busca el registro mediante `TipoMembresia::findOrFail($id)`.
+5. Si el registro existe, `TipoMembresiaResource` transforma el modelo.
+6. El backend devuelve HTTP `200 OK` con los datos del tipo de membresía.
 
 **Respuestas de error:**
 
@@ -396,19 +350,21 @@ Los valores son ilustrativos.
 | `403 Forbidden` | La cuenta del usuario está desactivada. |
 | `404 Not Found` | No existe un tipo de membresía con el identificador proporcionado. |
 
-### Flujo de actualización
+### Actualización de tipos de membresía
 
-La actualización de los atributos se realiza mediante una solicitud HTTP `PATCH`.
+La actualización se realiza mediante una solicitud HTTP `PATCH`.
 
-**Endpoint:**
+**Endpoint:** `PATCH /api/tipos-membresia/{tipoMembresia}`
 
-`PATCH /api/tipos-membresia/{tipoMembresia}`
+**Nombre de ruta:** `tipos-membresia.update`
 
-**Nombre de ruta:** `tipos-membresia.update`.
+La operación está protegida por `auth:sanctum` y `usuario.activo`.
 
-La operación está protegida por `auth:sanctum` y `usuario.activo`. `ActualizarTipoMembresiaRequest` autoriza a usuarios con rol `dueno` o `empleado` y valida los atributos enviados.
+`ActualizarTipoMembresiaRequest` autoriza a usuarios con rol `dueno` o `empleado` y valida los atributos enviados.
 
-Se pueden actualizar uno o varios atributos en una misma solicitud. Por ejemplo:
+Se pueden actualizar uno o varios atributos en una misma solicitud.
+
+Ejemplo:
 
 ```json
 {
@@ -417,19 +373,21 @@ Se pueden actualizar uno o varios atributos en una misma solicitud. Por ejemplo:
 }
 ```
 
-Los atributos que no se envían conservan sus valores actuales. La respuesta exitosa utiliza HTTP `200 OK` y devuelve el recurso actualizado.
+Los atributos que no se envían conservan sus valores actuales.
 
-### Flujo de cambio de estado
+El controlador ejecuta `ActualizarTipoMembresia` y devuelve HTTP `200 OK` con un mensaje de confirmación y el recurso actualizado.
+
+### Cambio de estado de tipos de membresía
 
 La activación o desactivación específica se realiza mediante una solicitud HTTP `PATCH`.
 
-**Endpoint:**
+**Endpoint:** `PATCH /api/tipos-membresia/{tipoMembresia}/estado`
 
-`PATCH /api/tipos-membresia/{tipoMembresia}/estado`
+**Nombre de ruta:** `tipos-membresia.estado`
 
-**Nombre de ruta:** `tipos-membresia.estado`.
+La operación está protegida por `auth:sanctum` y `usuario.activo`.
 
-La operación está protegida por `auth:sanctum` y `usuario.activo`. `CambiarEstadoTipoMembresiaRequest` autoriza a usuarios con rol `dueno` o `empleado` y exige el campo booleano `activo`.
+`CambiarEstadoTipoMembresiaRequest` autoriza a usuarios con rol `dueno` o `empleado` y exige el campo booleano `activo`.
 
 Ejemplo de solicitud para desactivar un tipo:
 
@@ -439,21 +397,21 @@ Ejemplo de solicitud para desactivar un tipo:
 }
 ```
 
-La operación se ejecuta mediante una transacción y bloquea el registro durante el cambio de estado. La respuesta exitosa utiliza HTTP `200 OK` y devuelve el recurso actualizado.
+El controlador ejecuta `CambiarEstadoTipoMembresia`, que realiza el cambio dentro de una transacción y bloquea el registro durante la operación.
+
+La respuesta exitosa utiliza HTTP `200 OK` y devuelve el recurso actualizado.
 
 La desactivación no elimina el registro ni afecta las membresías adquiridas que ya estén asociadas a ese tipo. Estas conservan los datos históricos almacenados al momento de su registro.
 
-## 5. Reglas de validación y seguridad
+## 5. Reglas de validación y negocio
 
 ### Autorización por roles
 
-El registro de tipos de membresía está permitido a los usuarios con rol `dueno` y `empleado`.
+El registro, la consulta, la actualización y el cambio de estado están disponibles para usuarios administrativos con rol `dueno` o `empleado`.
 
-La autorización se comprueba mediante `RegistrarTipoMembresiaRequest`.
+La autorización se comprueba mediante los Form Requests correspondientes.
 
-La consulta individual y general están protegidas mediante los middlewares `auth:sanctum` y `usuario.activo`. El acceso está disponible para usuarios administrativos con rol `dueno` o `empleado`.
-
-La actualización y el cambio de estado también están autorizados para usuarios con rol `dueno` o `empleado`, mediante `ActualizarTipoMembresiaRequest` y `CambiarEstadoTipoMembresiaRequest`, respectivamente.
+Todas las rutas del módulo están protegidas mediante autenticación con Sanctum y verificación del estado de la cuenta administrativa.
 
 ### Unicidad del nombre
 
@@ -462,6 +420,8 @@ El nombre de cada tipo de membresía debe ser único dentro de la tabla `tipo_me
 La validación se realiza mediante la regla `unique` de Laravel y se complementa con la restricción UNIQUE de la base de datos.
 
 La comparación de nombres respeta la configuración de la collation de la columna, por lo que no se consideran diferentes únicamente por el uso de mayúsculas y minúsculas.
+
+Durante la actualización se excluye el propio registro de la validación de unicidad, permitiendo conservar su nombre actual.
 
 ### Duración
 
@@ -473,13 +433,17 @@ El precio debe ser un valor numérico mayor que cero y admitir como máximo dos 
 
 ### Actualización de atributos
 
-La actualización permite modificar de forma parcial `nombre`, `duracion_dias`, `precio` y `activo`. Cada campo es opcional, pero debe cumplir sus reglas cuando se incluye en la solicitud.
+La actualización permite modificar de forma parcial `nombre`, `duracion_dias`, `precio` y `activo`.
 
-El campo `activo` admite valores booleanos válidos. Si se omite, el estado actual se conserva. Los atributos adicionales que no formen parte de los datos validados no se utilizan en la actualización.
+Cada campo es opcional, pero debe cumplir sus reglas cuando se incluye en la solicitud.
+
+Los atributos omitidos conservan sus valores actuales.
 
 ### Cambio de estado
 
-La operación específica de cambio de estado modifica únicamente el atributo `activo`. Se ejecuta dentro de una transacción y utiliza `lockForUpdate()` para bloquear el registro mientras se realiza la modificación.
+La operación específica de cambio de estado modifica únicamente el atributo `activo`.
+
+Se ejecuta dentro de una transacción y utiliza `lockForUpdate()` para bloquear el registro mientras se realiza la modificación.
 
 ### Relación con las membresías adquiridas
 
@@ -493,13 +457,13 @@ Cuando un tipo de membresía se desactiva:
 - Los snapshots almacenados en cada adquisición conservan el nombre y la duración que tenía el tipo al momento del registro.
 - La desactivación no modifica las fechas, los valores pagados ni los demás datos históricos de las adquisiciones.
 
-La integridad de esta relación también está protegida mediante las restricciones de claves foráneas de la base de datos, que impiden eliminar un tipo de membresía que tenga adquisiciones asociadas.
-
 ### Control de concurrencia
 
 El registro de una membresía adquirida y la desactivación de su tipo pueden ejecutarse desde procesos independientes.
 
-Ambas operaciones utilizan transacciones y `lockForUpdate()` sobre el mismo registro de `tipo_membresia`. Esto permite que las operaciones se serialicen y evita que una adquisición se registre utilizando un tipo que ya fue desactivado antes de que el registro obtenga el bloqueo y compruebe su estado.
+Ambas operaciones utilizan transacciones y `lockForUpdate()` sobre el mismo registro de `tipo_membresia`.
+
+Esto permite que las operaciones se serialicen y evita que una adquisición se registre utilizando un tipo que ya fue desactivado antes de que el registro obtenga el bloqueo y compruebe su estado.
 
 Si el registro de la adquisición obtiene primero el bloqueo, puede completarse antes de que se desactive el tipo. Si la desactivación obtiene primero el bloqueo, el registro posterior debe rechazarse al comprobar que el tipo ya no está activo.
 
@@ -513,27 +477,23 @@ El valor predeterminado se establece en la base de datos mediante el atributo bo
 
 La búsqueda por `nombre` permite coincidencias parciales y admite hasta 100 caracteres.
 
-El parámetro `activo` acepta valores booleanos válidos. En las consultas mediante URL se utilizan `1` para los tipos activos y `0` para los inactivos. Cuando el parámetro no se proporciona, se incluyen ambos estados.
+El parámetro `activo` acepta valores booleanos válidos. En las consultas mediante URL se utilizan `1` para los tipos activos y `0` para los inactivos.
+
+Cuando el parámetro no se proporciona, se incluyen ambos estados.
 
 ### Paginación
 
-Los resultados se ordenan alfabéticamente por nombre y se presentan en páginas de cinco registros. El parámetro `page` debe ser un entero mayor o igual a 1.
+Los resultados se ordenan alfabéticamente por nombre y se presentan en páginas de cinco registros.
+
+El parámetro `page` debe ser un entero mayor o igual a 1.
 
 Los filtros aplicados se conservan en los enlaces de paginación.
-
-### Protección de rutas
-
-Las operaciones del módulo están protegidas mediante autenticación con Sanctum y verificación del estado de la cuenta administrativa.
-
-El frontend no constituye el mecanismo de seguridad: las restricciones se aplican en el backend.
 
 ## 6. Rutas API
 
 Las rutas relacionadas con la gestión de tipos de membresía se encuentran en:
 
 `routes/api.php`
-
-Actualmente se encuentran implementadas:
 
 | Método | Endpoint | Nombre | Operación |
 |---|---|---|---|
@@ -543,15 +503,19 @@ Actualmente se encuentran implementadas:
 | PATCH | `/api/tipos-membresia/{tipoMembresia}` | `tipos-membresia.update` | Actualizar uno o varios atributos del tipo de membresía. |
 | PATCH | `/api/tipos-membresia/{tipoMembresia}/estado` | `tipos-membresia.estado` | Activar o desactivar un tipo de membresía. |
 
-Las rutas están protegidas mediante `auth:sanctum` y `usuario.activo`. La autorización por rol se realiza mediante los respectivos Form Requests y permite el acceso a usuarios con rol `dueno` o `empleado`.
+Todas las rutas están protegidas mediante `auth:sanctum` y `usuario.activo`.
+
+La autorización por rol se realiza mediante los respectivos Form Requests y permite el acceso a usuarios con rol `dueno` o `empleado`.
 
 ## 7. Pruebas automatizadas
+
+Las pruebas del módulo se implementan mediante PHPUnit y verifican los escenarios de registro, consulta, actualización y cambio de estado.
 
 ### Pruebas de registro de tipos de membresía
 
 Archivo: `tests/Feature/TipoMembresia/RegistrarTipoMembresiaTest.php`
 
-Se implementaron pruebas mediante PHPUnit para verificar el comportamiento del registro.
+Se implementaron 13 pruebas para verificar el comportamiento del registro.
 
 **Escenarios comprobados:**
 
@@ -559,7 +523,7 @@ Se implementaron pruebas mediante PHPUnit para verificar el comportamiento del r
 2. Un empleado puede registrar un tipo de membresía.
 3. Un usuario no autenticado no puede registrar tipos de membresía.
 4. Un usuario inactivo no puede registrar tipos de membresía.
-5. Se comprueba que todos los campos del registro sean obligatorios.
+5. Todos los campos del registro son obligatorios.
 6. La duración y el precio deben ser mayores que cero.
 7. Los campos deben cumplir con sus tipos de datos.
 8. El precio no puede tener más de dos decimales.
@@ -573,7 +537,7 @@ Se implementaron pruebas mediante PHPUnit para verificar el comportamiento del r
 
 Archivo: `tests/Feature/TipoMembresia/ConsultarTiposMembresiaTest.php`
 
-Se implementaron pruebas mediante PHPUnit para verificar el comportamiento de la consulta.
+Se implementaron 18 pruebas para verificar el comportamiento de la consulta.
 
 **Escenarios comprobados:**
 
@@ -609,9 +573,10 @@ Se implementaron 21 pruebas para verificar la actualización de tipos de membres
 - Actualización parcial y aceptación de una solicitud sin cambios.
 - Validación del nombre, duración, precio y estado.
 - Protección frente a nombres duplicados y tipos inexistentes.
+- Actualización exclusiva de la duración.
 - Actualización exclusiva del estado.
 - Actualización simultánea del precio y el estado.
-- Actualización simultánea de nombre, duración, precio y estado.
+- Actualización simultánea de todos los atributos.
 - Conservación del estado cuando no se envía el campo `activo`.
 - Rechazo de estados vacíos o no booleanos.
 
@@ -631,13 +596,7 @@ Se implementaron 13 pruebas para verificar la activación y desactivación de ti
 - Conservación de los demás atributos al cambiar el estado.
 - Ignorar atributos adicionales enviados a este endpoint.
 
-### Resultado de las pruebas
-
-Última ejecución registrada para los requerimientos de este módulo:
-
-```text
-Tests: 65 passed (289 assertions)
-```
+### Ejecución de las pruebas
 
 Las pruebas de RF11 se ejecutan mediante:
 
@@ -658,18 +617,34 @@ herd php artisan test --filter=ActualizarTipoMembresiaTest
 herd php artisan test --filter=CambiarEstadoTipoMembresiaTest
 ```
 
-La suite completa del proyecto se ejecuta mediante:
+Para ejecutar todas las pruebas del módulo:
+
+```bash
+herd php artisan test tests/Feature/TipoMembresia
+```
+
+Para ejecutar toda la suite del proyecto:
 
 ```bash
 herd php artisan test
 ```
 
+### Resultado de las pruebas
+
+Última ejecución registrada para los requerimientos de este módulo:
+
+```text
+Tests: 65 passed (289 assertions)
+```
+
 ## 8. Estado del módulo
 
-El módulo de gestión de tipos de membresía cuenta con el registro (RF11), la consulta general e individual (RF12) y la actualización y gestión del estado (RF13), implementados.
+El módulo de gestión de tipos de membresía cuenta con el registro (RF11), la consulta general e individual (RF12) y la actualización y gestión del estado (RF13), implementados y validados mediante pruebas automatizadas.
 
 Las operaciones de actualización permiten modificar de forma parcial o simultánea los atributos del tipo de membresía. También se dispone de una operación específica para activar o desactivar un registro.
 
 La consulta individual permite recuperar un tipo de membresía mediante su identificador y devuelve `404 Not Found` cuando el registro no existe.
 
-La desactivación de un tipo de membresía conserva los registros históricos de las adquisiciones asociadas y evita que se utilice para nuevas adquisiciones. El control de concurrencia entre el registro de adquisiciones y la desactivación protege la consistencia de estas operaciones.
+La desactivación de un tipo de membresía conserva los registros históricos de las adquisiciones asociadas y evita que se utilice para nuevas adquisiciones.
+
+El control de concurrencia entre el registro de adquisiciones y la desactivación protege la consistencia de estas operaciones.
