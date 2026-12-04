@@ -698,3 +698,338 @@ herd php artisan test
 - La desactivación de un usuario no elimina su información ni su historial de operaciones.
 - Las respuestas de la API utilizan `UsuarioAdministrativoResource` para controlar la información expuesta.
 - La autorización se aplica en el backend mediante middleware y Requests, independientemente de las restricciones que pueda implementar el frontend.
+
+## 11. Consumo de la API
+
+Esta sección describe cómo consumir los endpoints del módulo de administración de usuarios administrativos. Incluye las solicitudes HTTP, parámetros, estructuras de los cuerpos de petición y ejemplos de respuestas.
+
+### Configuración general
+
+**Base URL:**
+
+```text
+http://gymflow.test:8080
+```
+
+**Headers comunes:**
+
+| Header | Valor |
+|---|---|
+| `Accept` | `application/json` |
+| `Content-Type` | `application/json` |
+| `Origin` | `http://gymflow.test:8080` |
+| `Referer` | `http://gymflow.test:8080/` |
+
+Las solicitudes requieren una sesión autenticada mediante Laravel Sanctum y cookies. Para acceder a las operaciones de este módulo, el usuario autenticado debe tener el rol `dueno` y su cuenta debe estar activa.
+
+En las operaciones que modifican información se debe enviar el encabezado `X-XSRF-TOKEN`, obtenido a partir de la cookie `XSRF-TOKEN`.
+
+### 1. Registrar usuario administrativo
+
+**RF4 — Registrar usuario administrativo**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `POST` |
+| Endpoint | `/api/usuarios-administrativos` |
+| Autorización | Usuario autenticado con rol `dueno` |
+| Content-Type | `application/json` |
+| Respuesta exitosa | `201 Created` |
+
+**Body de ejemplo:**
+
+```json
+{
+    "usuario": "empleado.demo",
+    "password": "GymFlow2026!",
+    "password_confirmation": "GymFlow2026!",
+    "rol": "empleado",
+    "activo": true
+}
+```
+
+**Campos de la solicitud:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `usuario` | String | Sí | Nombre de usuario, entre 5 y 100 caracteres y único. |
+| `password` | String | Sí | Contraseña que debe cumplir la política de seguridad. |
+| `password_confirmation` | String | Sí | Confirmación de la contraseña. Debe coincidir con `password`. |
+| `rol` | String | Sí | Rol asignado: `dueno` o `empleado`. |
+| `activo` | Boolean | Sí | Estado inicial de la cuenta. |
+
+**Política de contraseñas:**
+
+- Mínimo 8 caracteres.
+- Al menos un número.
+- Al menos un carácter especial distinto de un espacio en blanco.
+- Máximo 255 caracteres.
+
+**Respuesta exitosa — HTTP 201:**
+
+```json
+{
+    "mensaje": "Usuario administrativo registrado correctamente.",
+    "usuario": {
+        "id_usuario": 10,
+        "usuario": "Empleado.Cande",
+        "rol": "empleado",
+        "activo": true
+    }
+}
+```
+
+La respuesta contiene únicamente los atributos permitidos por `UsuarioAdministrativoResource`. La contraseña nunca se devuelve.
+
+### 2. Obtener usuarios administrativos
+
+**RF5 — Consultar usuarios administrativos**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `GET` |
+| Endpoint | `/api/usuarios-administrativos` |
+| Autorización | Usuario autenticado con rol `dueno` |
+| Respuesta exitosa | `200 OK` |
+
+**Ejemplo de solicitud:**
+
+```http
+GET /api/usuarios-administrativos
+```
+
+**Parámetros de consulta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `page` | Integer | No | Página que se desea consultar. Por defecto, `1`. |
+| `usuario` | String | No | Texto utilizado para filtrar por nombre de usuario. |
+
+La consulta devuelve cinco registros por página, ordenados alfabéticamente por nombre de usuario.
+
+**Respuesta exitosa — HTTP 200:**
+
+```json
+{
+    "data": [
+        {
+            "id_usuario": 1,
+            "usuario": "admin",
+            "rol": "dueno",
+            "activo": true
+        },
+        {
+            "id_usuario": 2,
+            "usuario": "bergnaum.sabina",
+            "rol": "empleado",
+            "activo": true
+        }
+    ],
+    "links": {
+        "first": "http://gymflow.test/api/usuarios-administrativos?page=1",
+        "last": "http://gymflow.test/api/usuarios-administrativos?page=2",
+        "prev": null,
+        "next": "http://gymflow.test/api/usuarios-administrativos?page=2"
+    },
+    "meta": {
+        "current_page": 1,
+        "from": 1,
+        "last_page": 2,
+        "per_page": 5,
+        "to": 5,
+        "total": 8
+    }
+}
+```
+
+Los registros y valores de paginación del ejemplo son ilustrativos. La respuesta real también incluye el arreglo `meta.links` con los enlaces de navegación entre páginas.
+
+### 3. Buscar usuarios administrativos
+
+**RF5 — Consultar usuarios mediante nombre de usuario y paginación**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `GET` |
+| Endpoint | `/api/usuarios-administrativos?usuario={texto}&page={numero}` |
+| Autorización | Usuario autenticado con rol `dueno` |
+| Respuesta exitosa | `200 OK` |
+
+**Ejemplo de solicitud:**
+
+```http
+GET /api/usuarios-administrativos?usuario=can&page=1
+```
+
+El parámetro `usuario` permite realizar una búsqueda parcial. En este ejemplo se recuperan los usuarios cuyo nombre contiene el texto `can`.
+
+**Respuesta exitosa — HTTP 200:**
+
+```json
+{
+    "data": [
+        {
+            "id_usuario": 9,
+            "usuario": "Dueño.Cande",
+            "rol": "dueno",
+            "activo": true
+        },
+        {
+            "id_usuario": 10,
+            "usuario": "Empleado.Cande",
+            "rol": "empleado",
+            "activo": true
+        }
+    ],
+    "links": {
+        "first": "http://gymflow.test/api/usuarios-administrativos?usuario=can&page=1",
+        "last": "http://gymflow.test/api/usuarios-administrativos?usuario=can&page=1",
+        "prev": null,
+        "next": null
+    },
+    "meta": {
+        "current_page": 1,
+        "from": 1,
+        "last_page": 1,
+        "per_page": 5,
+        "to": 2,
+        "total": 2
+    }
+}
+```
+
+El arreglo `meta.links` también se incluye en la respuesta real y contiene los enlaces de navegación de la paginación.
+
+Cuando no existen coincidencias, la API devuelve una colección vacía y conserva la estructura de paginación.
+
+### 4. Actualizar usuario administrativo
+
+**RF6 — Actualizar información de usuario administrativo**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `PATCH` |
+| Endpoint | `/api/usuarios-administrativos/{usuarioAdministrativo}` |
+| Autorización | Usuario autenticado con rol `dueno` |
+| Content-Type | `application/json` |
+| Respuesta exitosa | `200 OK` |
+
+El parámetro `{usuarioAdministrativo}` corresponde al identificador del usuario administrativo que se desea actualizar.
+
+**Ejemplo de solicitud:**
+
+```http
+PATCH /api/usuarios-administrativos/9
+```
+
+**Body de ejemplo:**
+
+```json
+{
+    "usuario": "Dueño.Cande",
+    "password": "GymFlow2026!",
+    "password_confirmation": "GymFlow2026!",
+    "rol": "dueno",
+    "activo": true
+}
+```
+
+Todos los campos son opcionales. Se pueden enviar únicamente los atributos que se desean modificar.
+
+**Campos disponibles:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `usuario` | String | No | Nuevo nombre de usuario, entre 5 y 100 caracteres y único. |
+| `password` | String / Null | No | Nueva contraseña que debe cumplir la política de seguridad. |
+| `password_confirmation` | String | Cuando se envía `password` | Confirmación de la nueva contraseña. |
+| `rol` | String | No | Nuevo rol: `dueno` o `empleado`. |
+| `activo` | Boolean | No | Nuevo estado de la cuenta. |
+
+Si no se envía un atributo, se conserva su valor actual. Para modificar la contraseña se deben enviar tanto `password` como `password_confirmation`.
+
+**Respuesta exitosa — HTTP 200:**
+
+```json
+{
+    "mensaje": "Usuario administrativo actualizado correctamente.",
+    "usuario": {
+        "id_usuario": 9,
+        "usuario": "Dueño.Cande",
+        "rol": "dueno",
+        "activo": true
+    }
+}
+```
+
+**Consideración importante:** si se modifica la contraseña del usuario que tiene la sesión autenticada, las sesiones anteriores se invalidan. Será necesario iniciar sesión nuevamente para continuar realizando solicitudes protegidas.
+
+### 5. Cambiar estado de usuario administrativo
+
+**RF6 — Activar o desactivar usuario administrativo**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `PATCH` |
+| Endpoint | `/api/usuarios-administrativos/{usuarioAdministrativo}/estado` |
+| Autorización | Usuario autenticado con rol `dueno` |
+| Content-Type | `application/json` |
+| Respuesta exitosa | `200 OK` |
+
+**Ejemplo de solicitud:**
+
+```http
+PATCH /api/usuarios-administrativos/9/estado
+```
+
+**Body de ejemplo — Desactivar cuenta:**
+
+```json
+{
+    "activo": false
+}
+```
+
+**Body de ejemplo — Activar cuenta:**
+
+```json
+{
+    "activo": true
+}
+```
+
+**Campos de la solicitud:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `activo` | Boolean | Sí | `true` para activar la cuenta o `false` para desactivarla. |
+
+**Respuesta exitosa — HTTP 200:**
+
+```json
+{
+    "mensaje": "Estado del usuario administrativo actualizado correctamente.",
+    "usuario": {
+        "id_usuario": 1,
+        "usuario": "admin",
+        "rol": "dueno",
+        "activo": true
+    }
+}
+```
+
+### Códigos HTTP y errores frecuentes
+
+| Código HTTP | Descripción |
+|---|---|
+| `200 OK` | Solicitud procesada correctamente. |
+| `201 Created` | Usuario administrativo registrado correctamente. |
+| `401 Unauthorized` | No existe una sesión autenticada válida. |
+| `403 Forbidden` | El usuario no tiene el rol requerido, su cuenta está desactivada o se incumple una restricción de autorización. |
+| `404 Not Found` | No se encontró el usuario administrativo solicitado. |
+| `419` | La solicitud no superó la validación CSRF o la sesión ha expirado. |
+| `422 Unprocessable Entity` | Los datos enviados no cumplen las reglas de validación o una regla de negocio impide la operación. |
+
+Las respuestas de validación incluyen los mensajes correspondientes a los campos que presentan errores.
+
+Las restricciones de negocio incluyen, entre otras, impedir que un dueño desactive su propia cuenta o que se desactive o cambie el rol del último dueño activo.

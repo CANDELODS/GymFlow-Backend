@@ -1031,3 +1031,387 @@ La actualización permite modificar parcialmente los datos personales y de conta
 Los clientes deshabilitados conservan su información y el historial de membresías adquiridas, y pueden habilitarse nuevamente cuando corresponda.
 
 Los requerimientos RF7, RF8, RF9 y RF10 cuentan con pruebas automatizadas que verifican sus reglas de negocio, validaciones, permisos y respuestas de la API.
+
+## 12. Consumo de la API
+
+Esta sección describe cómo consumir los endpoints del módulo de gestión de clientes. Incluye las solicitudes HTTP, los parámetros, las estructuras de los cuerpos de petición y ejemplos de respuestas.
+
+### Configuración general
+
+**Base URL:**
+
+```text
+http://gymflow.test
+```
+
+**Headers comunes:**
+
+| Header | Valor |
+|---|---|
+| `Accept` | `application/json` |
+| `Content-Type` | `application/json` |
+| `Origin` | `http://gymflow.test:8080` |
+| `Referer` | `http://gymflow.test:8080/` |
+
+Las solicitudes requieren una sesión autenticada mediante Laravel Sanctum y una cuenta administrativa activa. Las operaciones del módulo están disponibles para los roles `dueno` y `empleado`.
+
+En las solicitudes que modifican información se debe enviar el encabezado `X-XSRF-TOKEN`, obtenido a partir de la cookie `XSRF-TOKEN`.
+
+### 1. Registrar cliente
+
+**RF7 — Registrar cliente**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `POST` |
+| Endpoint | `/api/clientes` |
+| Autorización | Usuario autenticado con rol `dueno` o `empleado` |
+| Content-Type | `application/json` |
+| Respuesta exitosa | `201 Created` |
+
+**Ejemplo de solicitud:**
+
+```http
+POST /api/clientes
+```
+
+**Body de ejemplo — Registrar únicamente el cliente:**
+
+```json
+{
+    "nombres": "Carlos",
+    "apellidos": "Gomez",
+    "documento": "1234567890",
+    "telefono": "3001234567",
+    "autorizacion_tratamiento": true
+}
+```
+
+**Campos de la solicitud:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `nombres` | String | Sí | Nombres del cliente, máximo 100 caracteres. |
+| `apellidos` | String | Sí | Apellidos del cliente, máximo 100 caracteres. |
+| `documento` | String | Sí | Documento de identidad, máximo 30 caracteres y único. |
+| `telefono` | String | Sí | Número de teléfono, máximo 20 caracteres. |
+| `autorizacion_tratamiento` | Boolean | Sí | Aceptación del tratamiento de datos personales. |
+| `registrar_membresia` | Boolean | No | Indica si se intenta registrar la primera membresía durante la creación. |
+
+El estado inicial del cliente se establece automáticamente como activo y `fecha_autorizacion` se genera en el backend. Ninguno de estos valores debe enviarse desde el frontend.
+
+**Registro opcional de la primera membresía:**
+
+Cuando se desea registrar una membresía durante la creación del cliente, se envía `registrar_membresia` con valor `true` y se agrega el objeto `membresia`:
+
+```json
+{
+    "nombres": "Carlos",
+    "apellidos": "Gomez",
+    "documento": "1234567890",
+    "telefono": "3001234567",
+    "autorizacion_tratamiento": true,
+    "registrar_membresia": true,
+    "membresia": {
+        "id_tipo_membresia": 1,
+        "fecha_inicio": "2026-12-01",
+        "valor_pagado": 80000,
+        "metodo_pago": "efectivo"
+    }
+}
+```
+
+**Campos del objeto `membresia`:**
+
+| Campo | Tipo | Obligatorio cuando se registra la membresía | Descripción |
+|---|---|---|---|
+| `id_tipo_membresia` | Integer | Sí | Identificador de un tipo de membresía existente y activo. |
+| `fecha_inicio` | Date | Sí | Fecha de inicio en formato `Y-m-d`; no puede ser futura. |
+| `valor_pagado` | Numeric | Sí | Valor pagado, debe ser mayor que cero. |
+| `metodo_pago` | String | Sí | `efectivo`, `nequi`, `bancolombia` u `otro`. |
+
+El identificador del cliente no se envía dentro de `membresia`, porque el backend utiliza el cliente que acaba de registrar. La fecha de vencimiento tampoco se envía: se calcula en el backend.
+
+**Respuesta exitosa — HTTP 201:**
+
+Cuando únicamente se registra el cliente:
+
+```json
+{
+    "mensaje": "Cliente registrado correctamente.",
+    "cliente": {
+        "id_cliente": 1,
+        "nombres": "Carlos",
+        "apellidos": "Gomez",
+        "documento": "1234567890",
+        "telefono": "3001234567",
+        "activo": true,
+        "autorizacion_tratamiento": true,
+        "fecha_autorizacion": "2026-12-01 10:00:00"
+    }
+}
+```
+
+Cuando también se registra la membresía, la respuesta incluye `membresia_adquirida` con la información de la adquisición.
+
+Si el cliente se registra correctamente, pero la membresía no puede registrarse, el cliente permanece almacenado. La respuesta informa `membresia_registrada: false` y los errores correspondientes cuando se trata de errores de validación. Por tanto, el registro del cliente y el de la membresía no deben interpretarse como una única transacción.
+
+### 2. Obtener clientes
+
+**RF8 — Consultar clientes**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `GET` |
+| Endpoint | `/api/clientes` |
+| Autorización | Usuario autenticado con rol `dueno` o `empleado` |
+| Respuesta exitosa | `200 OK` |
+
+**Ejemplo de solicitud:**
+
+```http
+GET /api/clientes
+```
+
+**Parámetros de consulta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `buscar` | String | No | Búsqueda parcial por nombres, apellidos, documento o teléfono. |
+| `activo` | Boolean | No | Filtra clientes activos (`true`) o inactivos (`false`). |
+| `estado_membresia` | String | No | Filtra por `activa`, `por_vencer`, `vencida` o `sin_membresia`. |
+| `page` | Integer | No | Número de página; por defecto, la primera. |
+
+Los parámetros se pueden combinar. Por ejemplo:
+
+```http
+GET /api/clientes?buscar=carlos&activo=true&estado_membresia=activa&page=1
+```
+
+La consulta devuelve cinco registros por página, ordenados por nombres y apellidos. El estado de membresía corresponde a la última adquisición del cliente.
+
+**Respuesta exitosa — HTTP 200:**
+
+La respuesta contiene una colección paginada de clientes. Cada elemento de `data` incluye los atributos del cliente y, cuando corresponde, `membresia` y `estado_membresia`:
+
+```json
+{
+    "data": [
+        {
+            "id_cliente": 1,
+            "nombres": "Carlos",
+            "apellidos": "Gomez",
+            "documento": "1234567890",
+            "telefono": "3001234567",
+            "activo": true,
+            "autorizacion_tratamiento": true,
+            "fecha_autorizacion": "2026-12-01 10:00:00",
+            "membresia": null,
+            "estado_membresia": "sin_membresia"
+        }
+    ],
+    "links": {
+        "first": "http://gymflow.test/api/clientes?page=1",
+        "last": "http://gymflow.test/api/clientes?page=1",
+        "prev": null,
+        "next": null
+    },
+    "meta": {
+        "current_page": 1,
+        "per_page": 5,
+        "total": 1
+    }
+}
+```
+
+Los datos de paginación son ilustrativos. La respuesta real incluye los enlaces y metadatos generados por Laravel.
+
+### 3. Consultar membresías de un cliente
+
+**RF10 — Consultar membresía vigente e historial de adquisiciones**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `GET` |
+| Endpoint | `/api/clientes/{cliente}/membresias` |
+| Autorización | Usuario autenticado con rol `dueno` o `empleado` |
+| Respuesta exitosa | `200 OK` |
+
+El parámetro `{cliente}` corresponde al identificador del cliente cuyas membresías se desean consultar.
+
+**Ejemplo de solicitud:**
+
+```http
+GET /api/clientes/1/membresias
+```
+
+**Parámetros de consulta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `page` | Integer | No | Página del historial que se desea consultar; por defecto, la primera. |
+
+Para consultar otra página del historial:
+
+```http
+GET /api/clientes/1/membresias?page=2
+```
+
+**Respuesta exitosa — HTTP 200:**
+
+```json
+{
+    "mensaje": "Información de membresías consultada correctamente.",
+    "membresia_vigente": {
+        "id_membresia_adquirida": 3,
+        "id_cliente": 1,
+        "id_tipo_membresia": 1,
+        "id_usuario_registro": 1,
+        "nombre_tipo_snapshot": "Mensual",
+        "duracion_dias_snapshot": 30,
+        "fecha_inicio": "2026-12-01",
+        "fecha_vencimiento": "2026-12-30 23:59:59",
+        "valor_pagado": "80000.00",
+        "metodo_pago": "efectivo",
+        "estado": "activa",
+        "usuario_registro": {
+            "id_usuario": 1,
+            "usuario": "admin"
+        }
+    },
+    "historial": {
+        "data": [],
+        "links": {},
+        "meta": {}
+    }
+}
+```
+
+Los datos de ejemplo son ilustrativos. La respuesta real conserva los enlaces y metadatos de paginación dentro de `historial`.
+
+`membresia_vigente` devuelve `null` cuando la última adquisición no está vigente. El historial presenta las demás adquisiciones, ordenadas desde la más reciente y paginadas de cinco en cinco registros. La membresía vigente, cuando existe, no se repite dentro del historial.
+
+La consulta también está permitida para clientes deshabilitados.
+
+### 4. Actualizar información del cliente
+
+**RF9 — Actualizar cliente**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `PATCH` |
+| Endpoint | `/api/clientes/{cliente}` |
+| Autorización | Usuario autenticado con rol `dueno` o `empleado` |
+| Content-Type | `application/json` |
+| Respuesta exitosa | `200 OK` |
+
+**Ejemplo de solicitud:**
+
+```http
+PATCH /api/clientes/1
+```
+
+**Body de ejemplo:**
+
+```json
+{
+    "telefono": "3119876543",
+    "documento": "1234567890"
+}
+```
+
+**Campos disponibles:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `nombres` | String | No | Nuevos nombres, máximo 100 caracteres. |
+| `apellidos` | String | No | Nuevos apellidos, máximo 100 caracteres. |
+| `documento` | String | No | Nuevo documento, máximo 30 caracteres y único, exceptuando el cliente actualizado. |
+| `telefono` | String | No | Nuevo teléfono, máximo 20 caracteres. |
+| `activo` | Boolean | No | Nuevo estado del cliente. |
+
+Todos los campos son opcionales. Se deben enviar únicamente los atributos que se desean modificar. Si se envía un campo, no puede estar vacío y debe cumplir sus reglas de validación.
+
+La autorización para el tratamiento de datos personales y su fecha no se pueden modificar mediante esta solicitud.
+
+**Respuesta exitosa — HTTP 200:**
+
+La respuesta contiene un mensaje de confirmación y el cliente actualizado mediante `ClienteResource`:
+
+```json
+{
+    "mensaje": "Cliente actualizado correctamente.",
+    "cliente": {
+        "id_cliente": 1,
+        "nombres": "Carlos",
+        "apellidos": "Gomez",
+        "documento": "1234567890",
+        "telefono": "3119876543",
+        "activo": true,
+        "autorizacion_tratamiento": true,
+        "fecha_autorizacion": "2026-12-01 10:00:00"
+    }
+}
+```
+
+Los valores son ilustrativos.
+
+### 5. Cambiar estado del cliente
+
+**RF9 — Habilitar o deshabilitar cliente**
+
+| Propiedad | Valor |
+|---|---|
+| Método | `PATCH` |
+| Endpoint | `/api/clientes/{cliente}/estado` |
+| Autorización | Usuario autenticado con rol `dueno` o `empleado` |
+| Content-Type | `application/json` |
+| Respuesta exitosa | `200 OK` |
+
+**Ejemplo de solicitud:**
+
+```http
+PATCH /api/clientes/1/estado
+```
+
+**Body de ejemplo — Deshabilitar:**
+
+```json
+{
+    "activo": false
+}
+```
+
+**Body de ejemplo — Habilitar:**
+
+```json
+{
+    "activo": true
+}
+```
+
+**Campos de la solicitud:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `activo` | Boolean | Sí | `true` para habilitar o `false` para deshabilitar el cliente. |
+
+La operación modifica exclusivamente el estado del cliente y conserva sus datos personales y el historial de membresías adquiridas.
+
+**Respuesta exitosa — HTTP 200:**
+
+La respuesta contiene un mensaje de confirmación y el cliente actualizado mediante `ClienteResource`.
+
+### Códigos HTTP y errores frecuentes
+
+| Código HTTP | Descripción |
+|---|---|
+| `200 OK` | Solicitud procesada correctamente. |
+| `201 Created` | Cliente registrado correctamente. |
+| `401 Unauthorized` | No existe una sesión autenticada válida. |
+| `403 Forbidden` | La cuenta administrativa está desactivada o el usuario no tiene autorización. |
+| `404 Not Found` | No se encontró el cliente solicitado. |
+| `419` | La solicitud no superó la validación CSRF o la sesión ha expirado. |
+| `422 Unprocessable Entity` | Los datos enviados no cumplen las reglas de validación. |
+
+Las respuestas de validación incluyen los errores asociados a los campos que no superaron las reglas correspondientes.

@@ -648,3 +648,369 @@ La consulta individual permite recuperar un tipo de membresía mediante su ident
 La desactivación de un tipo de membresía conserva los registros históricos de las adquisiciones asociadas y evita que se utilice para nuevas adquisiciones.
 
 El control de concurrencia entre el registro de adquisiciones y la desactivación protege la consistencia de estas operaciones.
+
+## 9. Consumo de la API
+
+Esta sección describe cómo consumir los endpoints del módulo de tipos de membresía desde el frontend o herramientas de pruebas como Postman.
+
+### Configuración general
+
+**URL base:**
+
+```text
+{{base_url}}
+```
+
+**Autenticación:**
+
+Las solicitudes utilizan autenticación basada en sesiones mediante Laravel Sanctum.
+
+El usuario debe contar con una sesión autenticada y una cuenta activa.
+
+Las operaciones de registro, consulta general, actualización y cambio de estado requieren un usuario con rol `dueno` o `empleado`.
+
+La consulta individual está protegida por autenticación y verificación de cuenta activa.
+
+**Encabezados:**
+
+| Encabezado | Valor |
+|---|---|
+| `Accept` | `application/json` |
+| `Content-Type` | `application/json` |
+| `Origin` | URL del frontend. |
+| `Referer` | URL de referencia del frontend. |
+
+Cuando se utiliza autenticación basada en cookies, se debe conservar la configuración de sesión y protección CSRF establecida por Laravel Sanctum.
+
+### 9.1. Registrar tipo de membresía
+
+**Método:** `POST`
+
+**Endpoint:** `/api/tipos-membresia`
+
+**Nombre de ruta:** `tipos-membresia.store`
+
+Permite registrar un nuevo tipo de membresía.
+
+**Autorización:** Sesión autenticada con rol `dueno` o `empleado`.
+
+**Body (JSON):**
+
+```json
+{
+    "nombre": "Mensual",
+    "duracion_dias": 30,
+    "precio": 80000
+}
+```
+
+**Campos:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `nombre` | String | Sí | Nombre del tipo de membresía. Máximo 100 caracteres y único. |
+| `duracion_dias` | Integer | Sí | Duración en días. Debe ser mayor que cero. |
+| `precio` | Numeric | Sí | Precio de la membresía. Debe ser mayor que cero y tener máximo dos decimales. |
+
+El tipo de membresía se registra inicialmente con estado activo.
+
+**Respuesta exitosa: `201 Created`**
+
+```json
+{
+    "mensaje": "Tipo de membresía registrado correctamente.",
+    "tipo_membresia": {
+        "id_tipo_membresia": 1,
+        "nombre": "Mensual",
+        "duracion_dias": 30,
+        "precio": "80000.00",
+        "activo": true
+    }
+}
+```
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene autorización. |
+| `422 Unprocessable Entity` | Los datos enviados incumplen las reglas de validación o el nombre ya está registrado. |
+
+### 9.2. Obtener tipos de membresía
+
+**Método:** `GET`
+
+**Endpoint:** `/api/tipos-membresia`
+
+**Nombre de ruta:** `tipos-membresia.index`
+
+Permite consultar el listado de tipos de membresía registrados, aplicar búsquedas y filtros, y navegar entre los resultados mediante paginación.
+
+**Autorización:** Sesión autenticada con rol `dueno` o `empleado`.
+
+**Parámetros de consulta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `nombre` | String | No | Busca coincidencias parciales por el nombre del tipo de membresía. Máximo 100 caracteres. |
+| `activo` | Boolean | No | Filtra tipos de membresía activos (`true`) o inactivos (`false`). |
+| `page` | Integer | No | Número de página que se desea consultar. Mínimo 1. |
+
+Los parámetros son opcionales y pueden combinarse.
+
+**Ejemplos de consulta:**
+
+Consultar todos los tipos de membresía:
+
+```text
+GET /api/tipos-membresia
+```
+
+Buscar por nombre:
+
+```text
+GET /api/tipos-membresia?nombre=mens
+```
+
+Consultar únicamente tipos activos:
+
+```text
+GET /api/tipos-membresia?activo=true
+```
+
+Consultar únicamente tipos inactivos:
+
+```text
+GET /api/tipos-membresia?activo=false
+```
+
+Combinar búsqueda y filtro:
+
+```text
+GET /api/tipos-membresia?nombre=mens&activo=true
+```
+
+Consultar una página específica:
+
+```text
+GET /api/tipos-membresia?page=2
+```
+
+La consulta presenta los resultados ordenados alfabéticamente por nombre y paginados de cinco en cinco registros. Los filtros se conservan al navegar entre páginas.
+
+**Respuesta exitosa: `200 OK`**
+
+La respuesta incluye los registros dentro de `data` y la información de navegación en `links` y `meta`.
+
+Ejemplo de un registro:
+
+```json
+{
+    "data": [
+        {
+            "id_tipo_membresia": 1,
+            "nombre": "Mensual",
+            "duracion_dias": 30,
+            "precio": "80000.00",
+            "activo": true
+        }
+    ],
+    "links": {
+        "first": "http://gymflow.test/api/tipos-membresia?page=1",
+        "last": "http://gymflow.test/api/tipos-membresia?page=2",
+        "prev": null,
+        "next": "http://gymflow.test/api/tipos-membresia?page=2"
+    },
+    "meta": {
+        "current_page": 1,
+        "per_page": 5,
+        "total": 6,
+        "last_page": 2
+    }
+}
+```
+
+El ejemplo muestra únicamente los campos principales de paginación. La respuesta completa incluye también los enlaces y metadatos adicionales generados por Laravel.
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene autorización. |
+| `422 Unprocessable Entity` | Alguno de los parámetros de consulta incumple las reglas de validación. |
+
+### 9.3. Buscar un tipo de membresía
+
+**Método:** `GET`
+
+**Endpoint:** `/api/tipos-membresia/{id}`
+
+**Nombre de ruta:** `tipos-membresia.show`
+
+Permite consultar individualmente un tipo de membresía mediante su identificador.
+
+**Autorización:** Sesión autenticada con una cuenta activa.
+
+**Parámetros de ruta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `id` | Integer | Sí | Identificador del tipo de membresía que se desea consultar. |
+
+**Ejemplo de consulta:**
+
+```text
+GET /api/tipos-membresia/1
+```
+
+La consulta permite obtener tanto tipos de membresía activos como inactivos.
+
+**Respuesta exitosa: `200 OK`**
+
+```json
+{
+    "data": {
+        "id_tipo_membresia": 1,
+        "nombre": "Mensual",
+        "duracion_dias": 30,
+        "precio": "80000.00",
+        "activo": true
+    }
+}
+```
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada. |
+| `404 Not Found` | No existe un tipo de membresía con el identificador proporcionado. |
+
+### 9.4. Actualizar tipo de membresía
+
+**Método:** `PATCH`
+
+**Endpoint:** `/api/tipos-membresia/{tipoMembresia}`
+
+**Nombre de ruta:** `tipos-membresia.update`
+
+Permite actualizar parcialmente uno o varios atributos de un tipo de membresía existente.
+
+**Autorización:** Sesión autenticada con rol `dueno` o `empleado`.
+
+**Parámetros de ruta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `tipoMembresia` | Integer | Sí | Identificador del tipo de membresía que se desea actualizar. |
+
+**Body (JSON):**
+
+Todos los campos son opcionales y pueden combinarse.
+
+```json
+{
+    "nombre": "Mensual Premium",
+    "duracion_dias": 30,
+    "precio": 90000,
+    "activo": true
+}
+```
+
+**Campos:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `nombre` | String | No | Nuevo nombre. Máximo 100 caracteres y único. |
+| `duracion_dias` | Integer | No | Nueva duración en días. Debe ser mayor que cero. |
+| `precio` | Numeric | No | Nuevo precio. Debe ser mayor que cero y tener máximo dos decimales. |
+| `activo` | Boolean | No | Nuevo estado del tipo de membresía. |
+
+Los atributos que no se envían conservan sus valores actuales. Si se envía el mismo nombre que ya tiene el registro, la actualización es válida.
+
+**Respuesta exitosa: `200 OK`**
+
+```json
+{
+    "mensaje": "Tipo de membresía actualizado correctamente.",
+    "tipo_membresia": {
+        "id_tipo_membresia": 1,
+        "nombre": "Mensual Premium",
+        "duracion_dias": 30,
+        "precio": "90000.00",
+        "activo": true
+    }
+}
+```
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene autorización. |
+| `404 Not Found` | El tipo de membresía solicitado no existe. |
+| `422 Unprocessable Entity` | Alguno de los atributos enviados incumple las reglas de validación o el nombre pertenece a otro tipo de membresía. |
+
+### 9.5. Cambiar estado de tipo de membresía
+
+**Método:** `PATCH`
+
+**Endpoint:** `/api/tipos-membresia/{tipoMembresia}/estado`
+
+**Nombre de ruta:** `tipos-membresia.estado`
+
+Permite activar o desactivar un tipo de membresía sin modificar sus demás atributos.
+
+**Autorización:** Sesión autenticada con rol `dueno` o `empleado`.
+
+**Parámetros de ruta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `tipoMembresia` | Integer | Sí | Identificador del tipo de membresía cuyo estado se desea modificar. |
+
+**Body (JSON):**
+
+```json
+{
+    "activo": false
+}
+```
+
+**Campos:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `activo` | Boolean | Sí | Nuevo estado: `true` para activar y `false` para desactivar. |
+
+La operación modifica exclusivamente el estado del tipo de membresía. Puede utilizarse para activar un registro inactivo o desactivar uno activo.
+
+La desactivación no elimina el registro ni modifica las membresías adquiridas asociadas.
+
+**Respuesta exitosa: `200 OK`**
+
+```json
+{
+    "mensaje": "Estado del tipo de membresía actualizado correctamente.",
+    "tipo_membresia": {
+        "id_tipo_membresia": 1,
+        "nombre": "Mensual",
+        "duracion_dias": 30,
+        "precio": "80000.00",
+        "activo": false
+    }
+}
+```
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene autorización. |
+| `404 Not Found` | El tipo de membresía solicitado no existe. |
+| `422 Unprocessable Entity` | El campo `activo` está ausente o no contiene un valor booleano válido. |

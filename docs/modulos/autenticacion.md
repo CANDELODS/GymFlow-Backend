@@ -330,6 +330,50 @@ Si la contraseña actual es incorrecta, la nueva contraseña incumple la políti
 
 La invalidación de las sesiones y la exigencia de una nueva autenticación después del cambio de contraseña constituyen una decisión adicional de seguridad adoptada para GymFlow; no se presentan como una condición explícita del requerimiento funcional original.
 
+#### Ejemplo de solicitud API
+
+**Método:** `PUT`
+
+**Endpoint:** `/api/usuario/contrasena`
+
+**Autorización:** requiere una sesión autenticada mediante Laravel Sanctum y una cuenta administrativa activa.
+
+**Encabezados relevantes:**
+
+```http
+Accept: application/json
+Content-Type: application/json
+X-XSRF-TOKEN: {token_csrf}
+```
+
+**Body:**
+
+```json
+{
+    "contrasena_actual": "ContraseñaActual123!",
+    "contrasena_nueva": "NuevaContraseña456!",
+    "contrasena_nueva_confirmacion": "NuevaContraseña456!"
+}
+```
+
+**Respuesta exitosa — HTTP 200 OK:**
+
+```json
+{
+    "mensaje": "La contraseña se ha actualizado correctamente."
+}
+```
+
+**Respuesta de validación — HTTP 422 Unprocessable Content:**
+
+Se devuelve cuando la contraseña actual es incorrecta, la nueva contraseña incumple la política de seguridad o la confirmación no coincide.
+
+La respuesta contiene los errores asociados a los campos que no superaron la validación.
+
+**Importante:** después de una actualización exitosa, la sesión actual queda invalidada. El usuario debe solicitar una nueva cookie CSRF e iniciar sesión nuevamente con la nueva contraseña.
+
+Los valores del ejemplo son ilustrativos y no deben utilizarse como credenciales reales.
+
 ## 5. Reglas de seguridad
 
 ### Intentos fallidos
@@ -631,3 +675,44 @@ Antes del despliegue se deben revisar:
 - Almacenamiento compartido y persistente para los limitadores de solicitudes.
 - Configuración de proxies de confianza.
 - Variables de entorno y credenciales de producción.
+
+## 10. Pruebas manuales con Postman
+
+El módulo de autenticación cuenta con una colección de Postman que permite ejecutar manualmente las operaciones de autenticación y verificar el comportamiento de las sesiones.
+
+La colección se organiza dentro de la carpeta `00 - Autenticación` e incluye las siguientes solicitudes:
+
+| Método | Endpoint | Operación |
+|---|---|---|
+| GET | `/sanctum/csrf-cookie` | Obtener cookie CSRF. |
+| POST | `/login` | Iniciar sesión. |
+| GET | `/panel` | Verificar sesión. |
+| POST | `/logout` | Cerrar sesión. |
+| PUT | `/api/usuario/contrasena` | Cambiar contraseña. |
+
+### Flujo recomendado de pruebas
+
+1. Obtener la cookie CSRF.
+2. Iniciar sesión con las credenciales de un usuario administrativo.
+3. Verificar el acceso al panel administrativo.
+4. Ejecutar las operaciones que requieren autenticación.
+5. Cerrar sesión y comprobar que el acceso al panel sea rechazado.
+
+### Prueba de cambio de contraseña
+
+Para verificar el cambio de contraseña:
+
+1. Iniciar sesión con un usuario administrativo.
+2. Ejecutar `PUT /api/usuario/contrasena` con la contraseña actual, la nueva contraseña y su confirmación.
+3. Comprobar que el backend responda con HTTP `200 OK`.
+4. Verificar que la respuesta contenga el mensaje de confirmación.
+5. Comprobar que la sesión anterior ya no permita acceder al panel.
+6. Obtener una nueva cookie CSRF.
+7. Iniciar sesión utilizando la nueva contraseña.
+8. Comprobar que la autenticación sea exitosa.
+
+La colección incluye pruebas automáticas en la pestaña `After response` para verificar los códigos HTTP y la estructura de las respuestas.
+
+### Configuración de Postman
+
+La colección de Postman se encuentra en el directorio `postman/` del repositorio.

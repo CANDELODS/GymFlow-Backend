@@ -831,3 +831,225 @@ Las modificaciones realizadas quedan registradas mediante un sistema de auditor�
 El cálculo de la fecha de vencimiento se realiza automáticamente en el backend. Los snapshots permiten conservar la información histórica del tipo de membresía correspondiente a cada adquisición.
 
 También se implementaron transacciones y control de concurrencia para proteger los registros y mantener la consistencia de la información.
+
+## 9. Consumo de la API
+
+Esta sección describe cómo consumir los endpoints del módulo de membresías adquiridas desde el frontend o herramientas de pruebas como Postman.
+
+### Configuración general
+
+**URL base:**
+
+```text
+{{base_url}}
+```
+
+**Autenticación:**
+
+Las solicitudes utilizan autenticación basada en sesiones mediante Laravel Sanctum.
+
+El usuario debe contar con una sesión autenticada y una cuenta activa.
+
+La autorización por roles se establece de la siguiente manera:
+
+- Registro de membresías adquiridas: usuarios con rol `dueno` o `empleado`.
+- Actualización de membresías adquiridas: exclusivamente usuarios con rol `dueno`.
+
+**Encabezados:**
+
+| Encabezado | Valor |
+|---|---|
+| `Accept` | `application/json` |
+| `Content-Type` | `application/json` |
+| `Origin` | URL del frontend. |
+| `Referer` | URL de referencia del frontend. |
+
+Cuando se utiliza autenticación basada en cookies, se debe conservar la configuración de sesión y protección CSRF establecida por Laravel Sanctum.
+
+### 9.1. Registrar membresía adquirida
+
+**Método:** `POST`
+
+**Endpoint:** `/api/membresias-adquiridas`
+
+**Nombre de ruta:** `membresias-adquiridas.store`
+
+**RF14**
+
+Permite registrar una nueva membresía adquirida, asociándola con un cliente activo, un tipo de membresía activo y el usuario administrativo responsable del registro.
+
+**Autorización:** Sesión autenticada con rol `dueno` o `empleado`.
+
+**Body (JSON):**
+
+```json
+{
+    "id_cliente": 1,
+    "id_tipo_membresia": 1,
+    "fecha_inicio": "2026-12-03",
+    "valor_pagado": 75000,
+    "metodo_pago": "efectivo"
+}
+```
+
+**Campos:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `id_cliente` | Integer | Sí | Identificador de un cliente existente y activo. |
+| `id_tipo_membresia` | Integer | Sí | Identificador de un tipo de membresía existente y activo. |
+| `fecha_inicio` | Date | Sí | Fecha de inicio de la membresía. Formato `Y-m-d`, no puede ser futura. |
+| `valor_pagado` | Numeric | Sí | Valor efectivamente pagado. Debe ser mayor que cero. |
+| `metodo_pago` | String | Sí | Método de pago: `efectivo`, `nequi`, `bancolombia` u `otro`. |
+
+**Consideraciones:**
+
+- La fecha de vencimiento no se recibe desde el frontend.
+- El backend calcula automáticamente el vencimiento a partir de la fecha de inicio y la duración del tipo de membresía.
+- El día de inicio se cuenta como el primer día de vigencia y el vencimiento se establece a las 23:59:59 del último día.
+- Se almacenan snapshots del nombre y la duración del tipo de membresía al momento de la adquisición.
+- El identificador del usuario administrativo responsable se obtiene automáticamente de la sesión autenticada.
+- La operación se ejecuta dentro de una transacción y utiliza bloqueo del tipo de membresía para proteger la integridad del registro frente a operaciones concurrentes de desactivación.
+
+**Respuesta exitosa: `201 Created`**
+
+```json
+{
+    "mensaje": "Membresía adquirida registrada correctamente.",
+    "membresia_adquirida": {
+        "id_membresia_adquirida": 1,
+        "id_cliente": 1,
+        "id_tipo_membresia": 1,
+        "id_usuario_registro": 1,
+        "nombre_tipo_snapshot": "Mensual",
+        "duracion_dias_snapshot": 30,
+        "fecha_inicio": "2026-12-03",
+        "fecha_vencimiento": "2027-01-01 23:59:59",
+        "valor_pagado": "75000.00",
+        "metodo_pago": "efectivo",
+        "estado": "activa"
+    }
+}
+```
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene autorización. |
+| `422 Unprocessable Entity` | Alguno de los campos incumple las reglas de validación, el cliente o tipo de membresía no existe o se encuentra inactivo. |
+
+### 9.2. Actualizar membresía adquirida
+
+**Método:** `PATCH`
+
+**Endpoint:** `/api/membresias-adquiridas/{membresiaAdquirida}`
+
+**Nombre de ruta:** `membresias-adquiridas.update`
+
+**RF15**
+
+Permite actualizar parcial o simultáneamente los datos de una membresía adquirida, registrando el motivo y la información de los cambios realizados en el sistema de auditoría.
+
+**Autorización:** Sesión autenticada exclusivamente con rol `dueno`.
+
+**Parámetros de ruta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `membresiaAdquirida` | Integer | Sí | Identificador de la membresía adquirida que se desea actualizar. |
+
+**Body (JSON):**
+
+Todos los campos modificables son opcionales, pero se debe enviar al menos uno de ellos. El campo `motivo` siempre es obligatorio.
+
+```json
+{
+    "valor_pagado": 80000,
+    "metodo_pago": "nequi",
+    "motivo": "Corrección del valor pagado y método de pago."
+}
+```
+
+**Campos:**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `id_cliente` | Integer | No | Identificador de un cliente existente y activo. |
+| `id_tipo_membresia` | Integer | No | Identificador de un tipo de membresía existente y activo. |
+| `fecha_inicio` | Date | No | Nueva fecha de inicio. Formato `Y-m-d`, no puede ser futura. |
+| `valor_pagado` | Numeric | No | Nuevo valor pagado. Debe ser mayor que cero. |
+| `metodo_pago` | String | No | Método de pago: `efectivo`, `nequi`, `bancolombia` u `otro`. |
+| `motivo` | String | Sí | Justificación de la modificación. Máximo 255 caracteres y no puede contener únicamente espacios. |
+
+**Consideraciones:**
+
+- La actualización es parcial y permite modificar uno o varios atributos simultáneamente.
+- El motivo es obligatorio incluso cuando se modifica un solo atributo.
+- No se permite actualizar una membresía si no se envía ningún campo modificable.
+- El sistema compara los valores enviados con los almacenados y rechaza las solicitudes que no producen cambios reales.
+- Cuando cambia el tipo de membresía, se actualizan los snapshots de su nombre y duración.
+- Cuando cambia la fecha de inicio o el tipo de membresía, el backend recalcula automáticamente la fecha de vencimiento.
+- Los atributos que no se modifican conservan sus valores actuales.
+- Cada actualización efectiva genera un registro general de auditoría y los detalles de los campos modificados.
+- La auditoría conserva el usuario responsable, la fecha y hora, el motivo y los valores anteriores y nuevos.
+- La actualización y sus registros de auditoría se ejecutan dentro de una misma transacción. Si ocurre un error durante el proceso, los cambios se revierten.
+
+**Respuesta exitosa: `200 OK`**
+
+```json
+{
+    "mensaje": "Membresía adquirida actualizada correctamente.",
+    "membresia_adquirida": {
+        "id_membresia_adquirida": 1,
+        "id_cliente": 1,
+        "id_tipo_membresia": 1,
+        "id_usuario_registro": 1,
+        "nombre_tipo_snapshot": "Mensual",
+        "duracion_dias_snapshot": 30,
+        "fecha_inicio": "2026-12-03",
+        "fecha_vencimiento": "2027-01-01 23:59:59",
+        "valor_pagado": "80000.00",
+        "metodo_pago": "nequi",
+        "estado": "activa",
+        "usuario_registro": {
+            "id_usuario": 1,
+            "usuario": "dueno",
+            "rol": "dueno",
+            "activo": true
+        },
+        "cliente": {
+            "id_cliente": 1,
+            "nombres": "Juan",
+            "apellidos": "Perez",
+            "documento": "1234567890",
+            "activo": true
+        },
+        "tipo_membresia": {
+            "id_tipo_membresia": 1,
+            "nombre": "Mensual",
+            "duracion_dias": 30,
+            "precio": "80000.00",
+            "activo": true
+        }
+    }
+}
+```
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene permisos de propietario (`dueno`). |
+| `404 Not Found` | La membresía adquirida solicitada no existe. |
+| `422 Unprocessable Entity` | Alguno de los campos incumple las reglas de validación, falta el motivo, no se envían campos modificables o no se detectan cambios reales. |
+
+### Consulta de membresías de un cliente
+
+La consulta de la membresía vigente y el historial de adquisiciones se realiza mediante el endpoint:
+
+`GET /api/clientes/{cliente}/membresias`
+
+Esta operación corresponde al RF10 y se encuentra documentada en la sección de consumo de API del módulo **02 - Clientes**.

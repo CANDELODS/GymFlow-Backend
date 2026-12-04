@@ -6,7 +6,7 @@ GymFlow es una aplicación web orientada a centralizar y optimizar la gestión a
 
 El proyecto está desarrollado con una arquitectura que separa el backend y el frontend, manteniendo una estructura organizada, escalable y fácil de mantener.
 
-> **Estado del proyecto:** En desarrollo.
+> **Estado del proyecto:** Primera versión funcional completada.
 
 ---
 
@@ -36,7 +36,7 @@ Los clientes del gimnasio no necesitan cuentas de acceso al sistema.
 
 ## Funcionalidades
 
-El desarrollo se organiza mediante requerimientos funcionales (RF), implementados y validados progresivamente.
+El proyecto se desarrolló mediante requerimientos funcionales (RF), cuya implementación y validación se completaron para el alcance definido en esta versión.
 
 ### Implementadas
 
@@ -58,11 +58,9 @@ El desarrollo se organiza mediante requerimientos funcionales (RF), implementado
 - [x] **RF15 -- Actualizar membresía adquirida:** actualización de los datos de una adquisición, recálculo del vencimiento cuando corresponde y registro de auditoría de los cambios. Acceso exclusivo para dueños.
 - [x] **RF16 -- Consultar resumen general del gimnasio:** indicadores sobre el estado de las membresías y los clientes, ingresos y membresías vendidas durante un período personalizado.
 
-### En desarrollo / pendientes
+### Alcance completado
 
-- [ ] Dashboard y reportes administrativos.
-
-Las funcionalidades pendientes se incorporarán progresivamente conforme avance el desarrollo y se validen sus respectivos requerimientos.
+Todos los requerimientos funcionales definidos para esta versión de GymFlow han sido implementados y validados.
 
 ## Tecnologías
 
@@ -157,8 +155,9 @@ La documentación técnica del proyecto se encuentra en la carpeta [`docs/`](doc
 | [Membresías adquiridas](docs/modulos/membresias-adquiridas.md) | Consulta, registro y actualización de membresías adquiridas, incluyendo auditoría. |
 | [Resumen del gimnasio](docs/modulos/resumen-gimnasio.md) | Indicadores generales, reglas de clasificación y consulta de resultados por período. |
 | [ADR-001: Autenticación con Sanctum](docs/decisiones/001-autenticacion-sanctum.md) | Decisiones arquitectónicas relacionadas con el mecanismo de autenticación seleccionado. |
+| [Colección Postman](docs/postman/README.md) | Guía para importar, configurar y ejecutar la colección de Postman, que permite probar los endpoints de la API REST mediante solicitudes y pruebas automatizadas. |
 
-La documentación se actualizará conforme se implementen y validen nuevos requerimientos funcionales.
+La documentación se mantendrá actualizada conforme evolucione el proyecto y se incorporen nuevas mejoras o funcionalidades.
 
 ## Requisitos
 
@@ -304,7 +303,7 @@ Los usuarios generados por las factories utilizan la siguiente contraseña de de
 
 Los demás usuarios tienen nombres generados aleatoriamente y utilizan la misma contraseña.
 
-> **Importante:** todos los datos y credenciales son ficticios y están destinados exclusivamente al entorno local de desarrollo. No deben utilizarse en producción.
+> **Importante:** todos los datos y credenciales son ficticios y están destinados exclusivamente al entorno local de desarrollo.
 
 #### Reconstrucción de los datos iniciales
 
@@ -346,30 +345,17 @@ Cada módulo cuenta con sus propias pruebas y documentación sobre los escenario
 
 ## Estado del desarrollo
 
-GymFlow se encuentra en una etapa de desarrollo progresivo.
+GymFlow ha completado la implementación y validación de su primera versión funcional.
 
-Actualmente se han completado la implementación y validación de los siguientes requerimientos funcionales:
+Se encuentran implementados y probados los 16 requerimientos funcionales definidos para esta etapa del proyecto, abarcando la autenticación, la gestión de usuarios administrativos, clientes, tipos de membresía, membresías adquiridas y consulta de indicadores generales del gimnasio.
 
-- **RF1:** Inicio de sesión.
-- **RF2:** Cierre de sesión.
-- **RF3:** Cambio de contraseña.
-- **RF4:** Registrar usuario administrativo.
-- **RF5:** Consultar usuarios administrativos.
-- **RF6:** Actualizar y gestionar el estado de usuarios administrativos.
-- **RF7:** Registrar cliente.
-- **RF8:** Consultar clientes.
-- **RF9:** Actualizar y gestionar el estado del cliente.
-- **RF10:** Consultar información de membresía del cliente.
-- **RF11:** Registrar tipo de membresía.
-- **RF12:** Consultar tipos de membresía.
-- **RF13:** Actualizar y gestionar el estado de tipos de membresía.
-- **RF14:** Registrar membresía adquirida.
-- **RF15:** Actualizar membresía adquirida.
-- **RF16:** Consultar resumen general del gimnasio.
+También se completaron las pruebas automatizadas, la documentación técnica de los módulos, el registro de decisiones arquitectónicas y la configuración de una colección de Postman para facilitar la validación de los endpoints de la API REST.
 
-También se encuentra implementada y probada la gestión de expiración de sesiones por inactividad.
+Con esta versión se cumple el alcance funcional establecido para el proyecto. Su arquitectura permite incorporar nuevas funcionalidades y mejoras posteriormente, sin que estas formen parte de los objetivos pendientes de esta etapa.
 
-Los siguientes módulos se desarrollarán siguiendo el mismo proceso:
+**GymFlow · Primera versión funcional completada.**
+
+Para cada requerimiento funcional se siguió el siguiente proceso:
 
 1. Análisis del requerimiento.
 2. Diseño de la solución.

@@ -504,3 +504,121 @@ Los indicadores de estado consideran únicamente la última membresía adquirida
 También se encuentra validada la integración con RF15, garantizando que las correcciones de la fecha de inicio de una membresía adquirida se reflejen en el período correspondiente.
 
 La implementación cuenta con 22 pruebas específicas aprobadas y 66 aserciones.
+
+## 9. Consumo de la API
+
+Esta sección describe cómo consumir el endpoint del módulo de resumen general del gimnasio desde el frontend o herramientas de pruebas como Postman.
+
+### Configuración general
+
+**URL base:**
+
+```text
+{{base_url}}
+```
+
+**Autenticación:**
+
+La solicitud utiliza autenticación basada en sesiones mediante Laravel Sanctum.
+
+El usuario debe contar con una sesión autenticada, una cuenta activa y alguno de los siguientes roles:
+
+- `dueno`
+- `empleado`
+
+**Encabezados:**
+
+| Encabezado | Valor |
+|---|---|
+| `Accept` | `application/json` |
+| `Content-Type` | `application/json` |
+| `Origin` | URL del frontend. |
+| `Referer` | URL de referencia del frontend. |
+
+Cuando se utiliza autenticación basada en cookies, se debe conservar la configuración de sesión y protección CSRF establecida por Laravel Sanctum.
+
+### 9.1. Obtener resumen general
+
+**Método:** `GET`
+
+**Endpoint:** `/api/resumen`
+
+**Nombre de ruta:** `resumen.index`
+
+**RF16**
+
+Permite consultar los indicadores generales del gimnasio relacionados con el estado de las membresías de los clientes y el comportamiento comercial durante un período determinado.
+
+**Autorización:** Sesión autenticada con rol `dueno` o `empleado`.
+
+**Parámetros de consulta:**
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `fecha_inicio` | Date | No | Fecha inicial del período. Formato `Y-m-d`. |
+| `fecha_fin` | Date | No | Fecha final del período. Formato `Y-m-d`. |
+
+**Consideraciones:**
+
+- Los parámetros son opcionales y pueden omitirse para consultar automáticamente el mes actual.
+- Si se proporciona una de las fechas, la otra también es obligatoria.
+- La fecha inicial debe ser anterior o igual a la fecha final.
+- Los indicadores de estado consideran únicamente la última membresía adquirida de cada cliente.
+- Los ingresos y las membresías vendidas se calculan utilizando todas las adquisiciones cuya fecha de inicio pertenece al período consultado.
+- Las renovaciones de un mismo cliente se contabilizan individualmente.
+- Los clientes deshabilitados también se incluyen en los indicadores generales.
+- La respuesta incluye las fechas del período utilizado para realizar la consulta.
+
+**Ejemplos de consulta:**
+
+Consultar el mes actual:
+
+```http
+GET /api/resumen
+```
+
+Consultar un período personalizado:
+
+```http
+GET /api/resumen?fecha_inicio=2026-10-01&fecha_fin=2026-11-30
+```
+
+Consultar un único día:
+
+```http
+GET /api/resumen?fecha_inicio=2026-11-15&fecha_fin=2026-11-15
+```
+
+**Body (JSON):**
+
+No requiere body. Los filtros se envían mediante parámetros de consulta.
+
+**Respuesta exitosa: `200 OK`**
+
+```json
+{
+    "mensaje": "Resumen del gimnasio consultado correctamente.",
+    "resumen": {
+        "membresias_activas": 15,
+        "membresias_por_vencer": 14,
+        "membresias_vencidas": 15,
+        "clientes_sin_membresia_vigente": 23,
+        "ingresos_membresias": "1495000.00",
+        "membresias_vendidas": 22,
+        "periodo": {
+            "fecha_inicio": "2026-10-01",
+            "fecha_fin": "2026-11-30"
+        }
+    }
+}
+```
+
+Los valores son ilustrativos y dependen de la información almacenada y del período solicitado.
+
+**Respuestas de error:**
+
+| Código HTTP | Situación |
+|---|---|
+| `401 Unauthorized` | El usuario no está autenticado. |
+| `403 Forbidden` | La cuenta está desactivada o el usuario no tiene permisos suficientes. |
+| `422 Unprocessable Entity` | Las fechas incumplen las reglas de validación, falta una de ellas o el período tiene un orden cronológico inválido. |
